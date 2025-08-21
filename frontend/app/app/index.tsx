@@ -1,0 +1,39 @@
+import React, { useState } from "react";
+import { View, Text, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { HomeContent } from "../components/Home/HomeContent"; // ajuste o caminho conforme necessário
+
+type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
+
+export default function App() {
+  const [activeScreen, setActiveScreen] = useState<ScreenType>("home");
+
+  const renderScreen = () => {
+    switch (activeScreen) {
+      case "atividades":
+        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Atividades</Text>;
+      case "relatorio":
+        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Relatório</Text>;
+      case "lembretes":
+        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Lembretes</Text>;
+      default:
+        return <HomeContent setActiveScreen={setActiveScreen} />;
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
+      {/* Header */}
+      <View style={{ backgroundColor: "#003366", flexDirection: "row", justifyContent: "space-between", padding: 15, alignItems: "center" }}>
+        <TouchableOpacity onPress={() => setActiveScreen("home")}>
+          <Ionicons name="home" size={28} color="#fff" />
+        </TouchableOpacity>
+        <Text style={{ color: "#fff", fontSize: 18 }}>KidSecurity</Text>
+        <Ionicons name="log-out" size={28} color="#fff" />
+      </View>
+
+      {/* Conteúdo da Tela */}
+      <View style={{ flex: 1 }}>{renderScreen()}</View>
+    </View>
+  );
+}
