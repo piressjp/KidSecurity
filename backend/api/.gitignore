@@ -1,0 +1,7 @@
+# Pastas e arquivos que devem ser mantidos apenas localmente
+
+/bin
+/obj
+/app.db
+/appsettings.Development.json
+/appsettings.json
