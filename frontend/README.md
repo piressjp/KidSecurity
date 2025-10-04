@@ -19,4 +19,4 @@ Este diretório contém o código-fonte da **interface mobile** do aplicativo **
 2. No terminal, entre na pasta /app e execute o seguinte código: 
     ``` npm install ```
     ``` npx expo start```
-3. Esquaneie o QRCode do terminal para ter acesso ao App.
+3. Escaneie o QRCode do terminal para ter acesso ao App.
