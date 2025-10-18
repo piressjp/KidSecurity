@@ -17,5 +17,6 @@ Este diretório contém o código-fonte da **interface mobile** do aplicativo **
 
 1. Baixar node.js (22.14.0) e npm (11.0.0)
 2. No terminal, entre na pasta /app e execute o seguinte código: 
-    ``` npx create-expo-app@latest ```
-3. Esquaneie o QRCode do terminal para ter acesso ao App.
+    ``` npm install ```
+    ``` npx expo start```
+3. Escaneie o QRCode do terminal para ter acesso ao App.
