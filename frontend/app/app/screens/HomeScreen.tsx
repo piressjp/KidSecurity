@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { HomeContent } from "../components/Home/HomeContent"; // ajuste o caminho conforme necessário
+import { HomeContent } from "../../components/Home/HomeContent"; // ajuste o caminho conforme necessário
 
 type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
 
-export default function App() {
+export default function HomeScreen() {
   const [activeScreen, setActiveScreen] = useState<ScreenType>("home");
 
   const renderScreen = () => {
