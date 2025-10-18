@@ -5,15 +5,11 @@ import {
   TouchableOpacity,
   Image,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+import { useRouter } from "expo-router";
 
 export default function SelectAccountScreen() {
-  const navigation = useNavigation<NavigationProp>();
+  const router = useRouter();
 
   return (
     <SafeAreaView
@@ -127,7 +123,7 @@ export default function SelectAccountScreen() {
           }}
           onPress={() => {
             console.log("Navegando para Login");
-            navigation.navigate("Login");
+            router.push('/screens/LoginScreen')
           }}
         >
           <Text
@@ -157,7 +153,7 @@ export default function SelectAccountScreen() {
           }}
           onPress={() => {
             console.log("Navegando para Login");
-            navigation.navigate("Login");
+            router.push('/screens/LoginScreen')
           }}
         >
           <Text
