@@ -122,8 +122,8 @@ export default function SelectAccountScreen() {
             elevation: 3,
           }}
           onPress={() => {
-            console.log("Navegando para Login");
-            router.push('/screens/LoginScreen')
+            console.log("Navegando para Login - responsavel");
+            router.push('/screens/LoginScreen?accountType=responsavel');
           }}
         >
           <Text
@@ -152,8 +152,8 @@ export default function SelectAccountScreen() {
             elevation: 3,
           }}
           onPress={() => {
-            console.log("Navegando para Login");
-            router.push('/screens/LoginScreen')
+            console.log("Navegando para Login - filho");
+            router.push('/screens/LoginScreen?accountType=filho');
           }}
         >
           <Text

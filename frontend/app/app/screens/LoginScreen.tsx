@@ -8,14 +8,12 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRoute } from "@react-navigation/native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const route = useRoute();
-  const params = (route.params ?? {}) as { accountType?: "responsavel" | "filho" };
-  const accountType = params.accountType ?? "responsavel";
+  const params = useLocalSearchParams();
+  const accountType = (params.accountType as "responsavel" | "filho") ?? "responsavel";
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -33,7 +31,11 @@ export default function LoginScreen() {
       if (res.ok) {
         const data = await res.json();
         console.log("login ok", data);
-        router.push("/screens/HomeScreen");
+        if (accountType === "responsavel") {
+          router.push("/screens/HomeResponsavelScreen");
+        } else {
+          router.push("/screens/HomeFilhoScreen");
+        }
       } else {
         Alert.alert("Erro", "Credenciais inválidas");
       }
