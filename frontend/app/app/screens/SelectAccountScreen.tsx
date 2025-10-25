@@ -107,7 +107,7 @@ export default function SelectAccountScreen() {
         </Text>
 
         {/* Botões */}
-        <TouchableOpacity
+  <TouchableOpacity
           style={{
             backgroundColor: "#fff",
             width: "80%",
@@ -137,7 +137,7 @@ export default function SelectAccountScreen() {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
+  <TouchableOpacity
           style={{
             backgroundColor: "#fff",
             width: "80%",

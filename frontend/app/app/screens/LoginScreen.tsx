@@ -1,14 +1,48 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   Image,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRoute } from "@react-navigation/native";
+import { useRouter } from "expo-router";
 
 export default function LoginScreen() {
+  const router = useRouter();
+  const route = useRoute();
+  const params = (route.params ?? {}) as { accountType?: "responsavel" | "filho" };
+  const accountType = params.accountType ?? "responsavel";
+
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+
+  async function handleLogin() {
+    try {
+      // Ajuste a baseURL conforme seu backend (localhost, 10.0.2.2, ou IP da máquina)
+      const baseUrl = "http://localhost:5165";
+      const res = await fetch(`${baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ Email: email, Senha: senha }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        console.log("login ok", data);
+        router.push("/screens/HomeScreen");
+      } else {
+        Alert.alert("Erro", "Credenciais inválidas");
+      }
+    } catch (err) {
+      console.error(err);
+      Alert.alert("Erro", "Não foi possível conectar ao servidor. Ajuste a baseUrl se necessário.");
+    }
+  }
+
   return (
     <SafeAreaView
       style={{
@@ -68,6 +102,10 @@ export default function LoginScreen() {
         <TextInput
           placeholder="Email"
           placeholderTextColor="#555"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
           style={{
             width: "100%",
             backgroundColor: "#fff",
@@ -83,6 +121,8 @@ export default function LoginScreen() {
           placeholder="Senha"
           placeholderTextColor="#555"
           secureTextEntry
+          value={senha}
+          onChangeText={setSenha}
           style={{
             width: "100%",
             backgroundColor: "#fff",
@@ -119,6 +159,7 @@ export default function LoginScreen() {
             alignItems: "center",
             marginBottom: 20,
           }}
+          onPress={handleLogin}
         >
           <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>
             Acessar

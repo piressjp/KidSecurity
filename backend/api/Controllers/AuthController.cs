@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Cors;
 using api.Data;
 using api.Models;
 using api.DTO;
@@ -8,6 +9,7 @@ namespace api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [EnableCors]
     public class AuthController : ControllerBase
     {
         private readonly AppDbContext _context;
