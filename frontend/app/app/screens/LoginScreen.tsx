@@ -206,7 +206,7 @@ export default function LoginScreen() {
         </TouchableOpacity>
 
         {/* Link de cadastro */}
-        <TouchableOpacity>
+  <TouchableOpacity onPress={() => router.push({ pathname: '/screens/RegisterScreen', params: { accountType } } as any)}>
           <Text style={{ fontSize: 14, color: "#000" }}>
             Ainda não possui uma conta?{" "}
             <Text style={{ color: "#007B7F", fontWeight: "500" }}>

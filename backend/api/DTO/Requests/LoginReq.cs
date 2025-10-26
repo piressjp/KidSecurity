@@ -1,4 +1,4 @@
-namespace api.DTO;
+namespace api.DTO.Requests;
 
 public class LoginRequest
 {
