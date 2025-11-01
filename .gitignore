@@ -1,0 +1,41 @@
+# Root .gitignore for the KidSecurity repo
+
+# Node modules anywhere in the repo
+node_modules/
+
+# Expo / React Native / web build artifacts (app-level)
+.expo/
+.expo-shared/
+web-build/
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/
+
+# Environment files
+.env
+.env.*
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Dotnet build artifacts (catch any project)
+**/bin/
+**/obj/
+
+# Database files
+*.db
+
+# Ignore local app example folders
+app-example/
