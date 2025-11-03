@@ -1,12 +1,31 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { HomeContent } from "../../components/Home/HomeContent"; // ajuste o caminho conforme necessário
 
 type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
 
 export default function HomeScreen() {
   const [activeScreen, setActiveScreen] = useState<ScreenType>("home");
+  const router = useRouter();
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Sair",
+      "Deseja realmente sair?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel"
+        },
+        {
+          text: "OK",
+          onPress: () => router.replace("/screens/SelectAccountScreen")
+        }
+      ]
+    );
+  };
 
   const renderScreen = () => {
     switch (activeScreen) {
@@ -29,7 +48,9 @@ export default function HomeScreen() {
           <Ionicons name="home" size={28} color="#fff" />
         </TouchableOpacity>
         <Text style={{ color: "#fff", fontSize: 18 }}>KidSecurity</Text>
-        <Ionicons name="log-out" size={28} color="#fff" />
+        <TouchableOpacity onPress={handleLogout}>
+          <Ionicons name="log-out" size={28} color="#fff" />
+        </TouchableOpacity>
       </View>
 
       {/* Conteúdo da Tela */}

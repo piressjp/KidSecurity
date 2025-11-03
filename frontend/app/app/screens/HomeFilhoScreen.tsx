@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { HomeContent } from "../../components/Home/HomeContent";
 import { FilhoScreenType } from "../types/screens";
 
@@ -9,11 +10,90 @@ import { FilhoScreenType } from "../types/screens";
 
 export default function HomeFilhoScreen() {
   const [activeScreen, setActiveScreen] = useState<FilhoScreenType>("home");
+  const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
+  const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
+  const router = useRouter();
 
     // accept any because shared HomeContent may call values outside FilhoScreenType
     const handleScreenChange = (screen: any) => {
       setActiveScreen(screen as FilhoScreenType);
     };
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Sair",
+      "Deseja realmente sair?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel"
+        },
+        {
+          text: "OK",
+          onPress: () => router.replace("/screens/SelectAccountScreen")
+        }
+      ]
+    );
+  };
+
+  const handleInfo = () => {
+    Alert.alert(
+      "Sobre o Aplicativo",
+      "O KidSecurity é um aplicativo desenvolvido por três universitários como parte de um projeto de TCC, com o objetivo de promover a proteção e o monitoramento de crianças e adolescentes. A plataforma permite acompanhar em tempo real a localização dos usuários, enviar alertas de segurança e facilitar a comunicação entre responsáveis e protegidos, unindo tecnologia e cuidado em uma solução prática e acessível.",
+      [{ text: "OK" }]
+    );
+  };
+
+  const handleHelp = () => {
+    setIsFAQModalVisible(true);
+  };
+
+  const toggleFAQ = (index: number) => {
+    setExpandedFAQIndex(expandedFAQIndex === index ? null : index);
+  };
+
+  const faqData = [
+    {
+      question: "Como funciona o monitoramento de localização?",
+      answer: "O aplicativo utiliza GPS para rastrear a localização em tempo real. Os responsáveis podem visualizar no mapa onde a criança está e receber notificações quando ela sai de áreas definidas."
+    },
+    {
+      question: "É possível definir áreas seguras?",
+      answer: "Sim! Você pode criar cercas virtuais (geofencing) em locais como escola, casa ou casa de familiares. O sistema notifica quando a criança entra ou sai dessas áreas."
+    },
+    {
+      question: "Como funciona o chat entre responsável e filho?",
+      answer: "O chat é integrado ao aplicativo e permite comunicação direta e segura. As mensagens são salvas e podem ser acessadas a qualquer momento por ambos os usuários."
+    },
+    {
+      question: "Posso monitorar mais de uma criança?",
+      answer: "Sim! Um responsável pode vincular múltiplas crianças à sua conta e alternar entre elas facilmente no aplicativo."
+    },
+    {
+      question: "O aplicativo consome muita bateria?",
+      answer: "O KidSecurity foi otimizado para consumir o mínimo de bateria possível. O rastreamento inteligente ajusta a frequência de atualização conforme a necessidade."
+    },
+    {
+      question: "Os dados são seguros?",
+      answer: "Sim! Todos os dados são criptografados e armazenados em servidores seguros. Somente os responsáveis vinculados têm acesso às informações da criança."
+    },
+    {
+      question: "Como cadastrar um filho?",
+      answer: "Acesse a tela de cadastro, preencha os dados da criança e crie uma conta para ela. Depois, instale o aplicativo no dispositivo da criança e faça login com essas credenciais."
+    },
+    {
+      question: "Posso bloquear aplicativos no celular da criança?",
+      answer: "Sim! Na seção 'Acesso aos Aplicativos', você pode visualizar e controlar quais apps a criança pode usar e definir horários de uso."
+    },
+    {
+      question: "Como funcionam os lembretes?",
+      answer: "Você pode criar lembretes para a criança com horário e descrição. Ela receberá uma notificação no horário definido."
+    },
+    {
+      question: "O que fazer se perder o acesso à conta?",
+      answer: "Na tela de login, use a opção 'Esqueci minha senha' e siga as instruções para recuperar o acesso usando o e-mail cadastrado."
+    }
+  ];
 
   const renderScreen = () => {
     switch (activeScreen) {
@@ -47,19 +127,25 @@ export default function HomeFilhoScreen() {
     
             {/* right icons (kept as-is) */}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Ionicons name="log-out-outline" size={35} color="#fff" />
+              <TouchableOpacity onPress={handleLogout}>
+                <Ionicons name="log-out-outline" size={35} color="#fff" />
+              </TouchableOpacity>
             </View>
           </View>
 
-      {/* Conteúdo da Tela */}
-      <View style={{ flex: 1 }}>
+      {/* Conteúdo da Tela com KeyboardAvoidingView */}
+      <KeyboardAvoidingView 
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
         <ScrollView 
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 100 }} // Espaço para o footer
         >
           {renderScreen()}
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
 
       {/* Footer Navigation */}
       <View style={{
@@ -79,12 +165,12 @@ export default function HomeFilhoScreen() {
         shadowOpacity: 0.25,
         shadowRadius: 3.84,
       }}>
-        <TouchableOpacity style={{ alignItems: 'center' }}>
+        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleHelp}>
           <Ionicons name="help-circle-outline" size={24} color="#fff" />
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Ajuda</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={{ alignItems: 'center' }}>
+        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleInfo}>
           <Ionicons name="information-circle-outline" size={24} color="#fff" />
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Info</Text>
         </TouchableOpacity>
@@ -94,6 +180,97 @@ export default function HomeFilhoScreen() {
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Config</Text>
         </TouchableOpacity>
       </View>
+
+      {/* FAQ Modal */}
+      <Modal
+        visible={isFAQModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsFAQModalVisible(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <View style={{
+            backgroundColor: '#fff',
+            borderRadius: 20,
+            width: '90%',
+            maxHeight: '80%',
+            padding: 20
+          }}>
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 20
+            }}>
+              <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#003366' }}>
+                Perguntas Frequentes
+              </Text>
+              <TouchableOpacity onPress={() => setIsFAQModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color="#003366" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 500 }}>
+              {faqData.map((item, index) => (
+                <View key={index} style={{
+                  marginBottom: 10,
+                  borderWidth: 1,
+                  borderColor: '#e0e0e0',
+                  borderRadius: 10,
+                  overflow: 'hidden'
+                }}>
+                  <TouchableOpacity
+                    onPress={() => toggleFAQ(index)}
+                    style={{
+                      backgroundColor: expandedFAQIndex === index ? '#003366' : '#f5f5f5',
+                      padding: 15,
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <Text style={{
+                      fontSize: 14,
+                      fontWeight: '600',
+                      color: expandedFAQIndex === index ? '#fff' : '#003366',
+                      flex: 1
+                    }}>
+                      {item.question}
+                    </Text>
+                    <Ionicons
+                      name={expandedFAQIndex === index ? "chevron-up" : "chevron-down"}
+                      size={20}
+                      color={expandedFAQIndex === index ? '#fff' : '#003366'}
+                    />
+                  </TouchableOpacity>
+                  
+                  {expandedFAQIndex === index && (
+                    <View style={{
+                      backgroundColor: '#fff',
+                      padding: 15,
+                      borderTopWidth: 1,
+                      borderTopColor: '#e0e0e0'
+                    }}>
+                      <Text style={{
+                        fontSize: 13,
+                        color: '#4b5563',
+                        lineHeight: 20
+                      }}>
+                        {item.answer}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

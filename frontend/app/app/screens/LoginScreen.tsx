@@ -8,6 +8,7 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 
 export default function LoginScreen() {
@@ -32,7 +33,8 @@ export default function LoginScreen() {
         const data = await res.json();
         console.log("login ok", data);
         if (accountType === "responsavel") {
-          router.push("/screens/HomeResponsavelScreen");
+          // Após login do responsável, ir para a tela "Acessar conta"
+          router.push("/screens/AccessAccountScreen");
         } else {
           router.push("/screens/HomeFilhoScreen");
         }
@@ -55,6 +57,30 @@ export default function LoginScreen() {
         paddingHorizontal: 30,
       }}
     >
+      {/* Botão Voltar para SelectAccount */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+        onPress={() => router.push('/screens/SelectAccountScreen')}
+        style={{
+          position: 'absolute',
+          top: 20,
+          left: 16,
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          //backgroundColor: '#FFFFFF',
+          borderWidth: 2,
+          borderColor: '#0A3D4E',
+          alignItems: 'center',
+          justifyContent: 'center',
+          elevation: 0,
+          zIndex: 100,
+        }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <Ionicons name="arrow-back" size={20} color="#0A3D4E" />
+      </TouchableOpacity>
       {/* Fundo decorativo */}
       <View
         style={{
@@ -171,7 +197,7 @@ export default function LoginScreen() {
         {/* Login com Google/Apple */}
         <TouchableOpacity
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "#4b4a50ff",
             width: "100%",
             paddingVertical: 12,
             borderRadius: 20,
@@ -180,16 +206,16 @@ export default function LoginScreen() {
             shadowColor: "#000",
             shadowOpacity: 0.1,
             shadowRadius: 3,
-            shadowOffset: { width: 1, height: 2 },
+            shadowOffset: { width: 1, height: 2 }, 
             elevation: 2,
           }}
         >
-          <Text style={{ fontSize: 15, color: "#000" }}>Entrar com Google</Text>
+          <Text style={{ fontSize: 15, color: "#ffffffff" }}>Entrar com Google</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "#423d3dff",
             width: "100%",
             paddingVertical: 12,
             borderRadius: 20,
@@ -202,11 +228,19 @@ export default function LoginScreen() {
             elevation: 2,
           }}
         >
-          <Text style={{ fontSize: 15, color: "#000" }}>Entrar com Apple</Text>
+          <Text style={{ fontSize: 15, color: "#ffffffff" }}>Entrar com Apple</Text>
         </TouchableOpacity>
 
         {/* Link de cadastro */}
-  <TouchableOpacity onPress={() => router.push({ pathname: '/screens/RegisterScreen', params: { accountType } } as any)}>
+        <TouchableOpacity
+          onPress={() => {
+            if (accountType === 'filho') {
+              router.push('/screens/RegisterChildScreen');
+            } else {
+              router.push({ pathname: '/screens/RegisterScreen', params: { accountType } } as any);
+            }
+          }}
+        >
           <Text style={{ fontSize: 14, color: "#000" }}>
             Ainda não possui uma conta?{" "}
             <Text style={{ color: "#007B7F", fontWeight: "500" }}>

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, TextInput, FlatList } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, TextInput, FlatList, Modal, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import MapView, { Marker } from "react-native-maps";
 import ProfileCard from "../../components/Home/ui/ProfileCard";
 import { ResponsavelScreenType, FilhoScreenType } from "../types/screens";
@@ -11,6 +12,21 @@ import { ResponsavelScreenType, FilhoScreenType } from "../types/screens";
 export default function HomeResponsavelScreen() {
   const [activeScreen, setActiveScreen] = useState<ResponsavelScreenType>("home");
   const [messageText, setMessageText] = useState<string>("");
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [newActivityTitle, setNewActivityTitle] = useState("");
+  const [activities, setActivities] = useState<Array<{ id: string; title: string }>>([]);
+  const [reminders, setReminders] = useState<Array<{ id: string; title: string }>>([]);
+  const [isReminderModalVisible, setIsReminderModalVisible] = useState(false);
+  const [newReminderTitle, setNewReminderTitle] = useState("");
+  const [reminderDescription, setReminderDescription] = useState("");
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedHour, setSelectedHour] = useState(0);
+  const [selectedMinute, setSelectedMinute] = useState(0);
+  const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
+  const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
+  const router = useRouter();
+  
   type Message = { id: string; text: string; from: "me" | "other" };
   const [messages, setMessages] = useState<Message[]>([
     { id: "1", text: "-Olá pai, está tudo bem!", from: "other" },
@@ -20,6 +36,154 @@ export default function HomeResponsavelScreen() {
   const handleScreenChange = (screen: ResponsavelScreenType | FilhoScreenType) => {
     // Type guard: only set if it matches ResponsavelScreenType
     setActiveScreen(screen as ResponsavelScreenType);
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Sair",
+      "Deseja realmente sair?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel"
+        },
+        {
+          text: "OK",
+          onPress: () => router.replace("/screens/SelectAccountScreen")
+        }
+      ]
+    );
+  };
+
+  const handleInfo = () => {
+    Alert.alert(
+      "Sobre o Aplicativo",
+      "O KidSecurity é um aplicativo desenvolvido por três universitários como parte de um projeto de TCC, com o objetivo de promover a proteção e o monitoramento de crianças e adolescentes. A plataforma permite acompanhar em tempo real a localização dos usuários, enviar alertas de segurança e facilitar a comunicação entre responsáveis e protegidos, unindo tecnologia e cuidado em uma solução prática e acessível.",
+      [{ text: "OK" }]
+    );
+  };
+
+  const handleHelp = () => {
+    setIsFAQModalVisible(true);
+  };
+
+  const toggleFAQ = (index: number) => {
+    setExpandedFAQIndex(expandedFAQIndex === index ? null : index);
+  };
+
+  const faqData = [
+    {
+      question: "Como funciona o monitoramento de localização?",
+      answer: "O aplicativo utiliza GPS para rastrear a localização em tempo real. Os responsáveis podem visualizar no mapa onde a criança está e receber notificações quando ela sai de áreas definidas."
+    },
+    {
+      question: "É possível definir áreas seguras?",
+      answer: "Sim! Você pode criar cercas virtuais (geofencing) em locais como escola, casa ou casa de familiares. O sistema notifica quando a criança entra ou sai dessas áreas."
+    },
+    {
+      question: "Como funciona o chat entre responsável e filho?",
+      answer: "O chat é integrado ao aplicativo e permite comunicação direta e segura. As mensagens são salvas e podem ser acessadas a qualquer momento por ambos os usuários."
+    },
+    {
+      question: "Posso monitorar mais de uma criança?",
+      answer: "Sim! Um responsável pode vincular múltiplas crianças à sua conta e alternar entre elas facilmente no aplicativo."
+    },
+    {
+      question: "O aplicativo consome muita bateria?",
+      answer: "O KidSecurity foi otimizado para consumir o mínimo de bateria possível. O rastreamento inteligente ajusta a frequência de atualização conforme a necessidade."
+    },
+    {
+      question: "Os dados são seguros?",
+      answer: "Sim! Todos os dados são criptografados e armazenados em servidores seguros. Somente os responsáveis vinculados têm acesso às informações da criança."
+    },
+    {
+      question: "Como cadastrar um filho?",
+      answer: "Acesse a tela de cadastro, preencha os dados da criança e crie uma conta para ela. Depois, instale o aplicativo no dispositivo da criança e faça login com essas credenciais."
+    },
+    {
+      question: "Posso bloquear aplicativos no celular da criança?",
+      answer: "Sim! Na seção 'Acesso aos Aplicativos', você pode visualizar e controlar quais apps a criança pode usar e definir horários de uso."
+    },
+    {
+      question: "Como funcionam os lembretes?",
+      answer: "Você pode criar lembretes para a criança com horário e descrição. Ela receberá uma notificação no horário definido."
+    },
+    {
+      question: "O que fazer se perder o acesso à conta?",
+      answer: "Na tela de login, use a opção 'Esqueci minha senha' e siga as instruções para recuperar o acesso usando o e-mail cadastrado."
+    }
+  ];
+
+  const handleAddActivity = () => {
+    // Validação do campo obrigatório
+    if (!newActivityTitle.trim()) {
+      Alert.alert("Atenção", "O campo de título é obrigatório.");
+      return;
+    }
+    
+    // Botão clicável mas não adiciona nada por enquanto
+    setNewActivityTitle("");
+    setIsModalVisible(false);
+  };
+
+  const handleAddReminder = () => {
+    // Validação dos campos obrigatórios
+    if (!newReminderTitle.trim() || !reminderDescription.trim()) {
+      Alert.alert("Atenção", "Os campos de título e descrição são obrigatórios.");
+      return;
+    }
+    
+    // Botão clicável mas não adiciona nada por enquanto
+    setNewReminderTitle("");
+    setReminderDescription("");
+    setShowCalendar(false);
+    setIsReminderModalVisible(false);
+  };
+
+  const getMonthName = (date: Date) => {
+    const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 
+                    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    return months[date.getMonth()];
+  };
+
+  const getDaysInMonth = (date: Date) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    
+    const days = [];
+    // Adiciona espaços vazios antes do primeiro dia
+    for (let i = 0; i < firstDay; i++) {
+      days.push(null);
+    }
+    // Adiciona os dias do mês
+    for (let i = 1; i <= daysInMonth; i++) {
+      days.push(i);
+    }
+    return days;
+  };
+
+  const changeMonth = (direction: number) => {
+    const newDate = new Date(selectedDate);
+    newDate.setMonth(newDate.getMonth() + direction);
+    setSelectedDate(newDate);
+  };
+
+  const incrementHour = () => {
+    setSelectedHour((prev) => (prev + 1) % 24);
+  };
+
+  const decrementHour = () => {
+    setSelectedHour((prev) => (prev - 1 + 24) % 24);
+  };
+
+  const incrementMinute = () => {
+    setSelectedMinute((prev) => (prev + 1) % 60);
+  };
+
+  const decrementMinute = () => {
+    setSelectedMinute((prev) => (prev - 1 + 60) % 60);
   };
 
   const renderLocationMap = () => (
@@ -75,7 +239,10 @@ export default function HomeResponsavelScreen() {
     <View>
       <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Gerenciamento de Tarefas</Text>
       <View style={{ flexDirection: "row", justifyContent: "space-around", marginTop: 15 }}>
-        <View style={{ alignItems: "center" }}>
+        <TouchableOpacity 
+          style={{ alignItems: "center" }}
+          onPress={() => handleScreenChange("atividades")}
+        >
           <View style={{
             width: 65,
             height: 65,
@@ -93,7 +260,7 @@ export default function HomeResponsavelScreen() {
             <Ionicons name="clipboard-outline" size={32} color="#fff" />
           </View>
           <Text style={{ fontSize: 12 }}>Atividades</Text>
-        </View>
+        </TouchableOpacity>
 
         <View style={{ alignItems: "center" }}>
           <View style={{
@@ -115,7 +282,10 @@ export default function HomeResponsavelScreen() {
           <Text style={{ fontSize: 12 }}>Relatório</Text>
         </View>
 
-        <View style={{ alignItems: "center" }}>
+        <TouchableOpacity 
+          style={{ alignItems: "center" }}
+          onPress={() => handleScreenChange("lembretes")}
+        >
           <View style={{
             width: 65,
             height: 65,
@@ -133,7 +303,7 @@ export default function HomeResponsavelScreen() {
             <Ionicons name="calendar-outline" size={32} color="#fff" />
           </View>
           <Text style={{ fontSize: 12 }}>Lembretes</Text>
-        </View>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -204,7 +374,7 @@ export default function HomeResponsavelScreen() {
 
   const renderMyApps = () => (
     <View>
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Meus Aplicativos</Text>
+      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Acesso aos Aplicativos</Text>
       <View style={{ 
         backgroundColor: "#0b2d4d",
         padding: 20,
@@ -256,17 +426,484 @@ export default function HomeResponsavelScreen() {
     }
 
     switch (activeScreen) {
-      case "atividades":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Atividades dos Filhos</Text>;
+case "atividades":
+  return (
+    <View style={{ flex: 1, backgroundColor: "#003366" }}>
+      {/* Back Button */}
+      <TouchableOpacity 
+        onPress={() => handleScreenChange("home")}
+        style={{ 
+          position: 'absolute',
+          top: 20,
+          left: 15,
+          zIndex: 1
+        }}
+      >
+        <Ionicons name="arrow-back-circle-outline" size={35} color="#fff" />
+      </TouchableOpacity>
+
+      {/* Title Section */}
+      <View style={{ 
+        marginTop: 80,
+        marginBottom: 40,
+        paddingHorizontal: 20
+      }}>
+        <Text style={{ 
+          color: "#fff", 
+          fontSize: 40, 
+          fontWeight: "600",
+        }}>
+          Atividades
+        </Text>
+      </View>
+
+      {/* Content - Lista ou Empty State */}
+      <View style={{ 
+        flex: 1,
+        paddingHorizontal: 20
+      }}>
+        {activities.length > 0 ? (
+          <FlatList
+            data={activities}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <View style={{
+                backgroundColor: "#0b2d4d",
+                padding: 15,
+                borderRadius: 10,
+                marginBottom: 10
+              }}>
+                <Text style={{ color: "#fff", fontSize: 16 }}>{item.title}</Text>
+              </View>
+            )}
+          />
+        ) : (
+          <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+            <Text style={{ 
+              fontSize: 18,
+              color: "#fff",
+              marginBottom: 20
+            }}>
+              Nenhuma atividade
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Botão Nova Atividade */}
+      <View style={{
+        position: 'absolute',
+        bottom: 20,
+        left: 20,
+        right: 20,
+      }}>
+        <TouchableOpacity 
+          onPress={() => setIsModalVisible(true)}
+          style={{
+            backgroundColor: "#2ecc71",
+            paddingVertical: 15,
+            borderRadius: 25,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8
+          }}
+        >
+          <Ionicons name="add-circle-outline" size={24} color="#fff" />
+          <Text style={{ color: "#fff", fontSize: 16, fontWeight: "500" }}>
+            Nova atividade
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Modal Nova Atividade */}
+      <Modal
+        visible={isModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsModalVisible(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          justifyContent: 'center',
+          paddingHorizontal: 20
+        }}>
+          <View style={{
+            backgroundColor: '#bbb4b4ff',
+            borderRadius: 15,
+            padding: 20
+          }}>
+            {/* Header do Modal */}
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: 20
+            }}>
+              <TouchableOpacity onPress={() => setIsModalVisible(false)}>
+                <Text style={{ color: '#ff0000ff', fontSize: 16 }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleAddActivity}>
+                <Text style={{ color: '#050505ff', fontSize: 16, fontWeight: '600' }}>Cadastrar</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Input */}
+            <TextInput
+              value={newActivityTitle}
+              onChangeText={setNewActivityTitle}
+              placeholder="Digite o título da atividade"
+              style={{
+                borderBottomWidth: 1,
+                borderBottomColor: '#ddd',
+                paddingVertical: 8,
+                fontSize: 16
+              }}
+              autoFocus={true}
+            />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
       case "relatorio":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Relatório de Atividades</Text>;
       case "lembretes":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Lembretes para os Filhos</Text>;
+        return (
+          <View style={{ flex: 1, backgroundColor: "#003366" }}>
+            {/* Back Button */}
+            <TouchableOpacity 
+              onPress={() => handleScreenChange("home")}
+              style={{ 
+                position: 'absolute',
+                top: 20,
+                left: 15,
+                zIndex: 1
+              }}
+            >
+              <Ionicons name="arrow-back-circle-outline" size={35} color="#fff" />
+            </TouchableOpacity>
+
+            {/* Title Section */}
+            <View style={{ 
+              marginTop: 80,
+              marginBottom: 40,
+              paddingHorizontal: 20
+            }}>
+              <Text style={{ 
+                color: "#fff", 
+                fontSize: 40, 
+                fontWeight: "600",
+              }}>
+                Lembretes
+              </Text>
+            </View>
+
+            {/* Content - Lista ou Empty State */}
+            <View style={{ 
+              flex: 1,
+              paddingHorizontal: 20
+            }}>
+              {reminders.length > 0 ? (
+                <FlatList
+                  data={reminders}
+                  keyExtractor={(item) => item.id}
+                  renderItem={({ item }) => (
+                    <View style={{
+                      backgroundColor: "#0b2d4d",
+                      padding: 15,
+                      borderRadius: 10,
+                      marginBottom: 10
+                    }}>
+                      <Text style={{ color: "#fff", fontSize: 16 }}>{item.title}</Text>
+                    </View>
+                  )}
+                />
+              ) : (
+                <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+                  <Text style={{ 
+                    fontSize: 18,
+                    color: "#fff",
+                    marginBottom: 20
+                  }}>
+                    Nenhum lembrete
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Botão Novo Lembrete */}
+            <View style={{
+              position: 'absolute',
+              bottom: 20,
+              left: 20,
+              right: 20,
+            }}>
+              <TouchableOpacity 
+                onPress={() => setIsReminderModalVisible(true)}
+                style={{
+                  backgroundColor: "#ff9307ff",
+                  paddingVertical: 15,
+                  borderRadius: 25,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8
+                }}
+              >
+                <Ionicons name="add-circle-outline" size={24} color="#fff" />
+                <Text style={{ color: "#fff", fontSize: 16, fontWeight: "500" }}>
+                  Novo lembrete
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Modal Novo Lembrete */}
+            <Modal
+              visible={isReminderModalVisible}
+              transparent={true}
+              animationType="slide"
+              onRequestClose={() => setIsReminderModalVisible(false)}
+            >
+              <View style={{
+                flex: 1,
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                justifyContent: 'flex-end'
+              }}>
+                <View style={{
+                  backgroundColor: '#4a5568',
+                  borderTopLeftRadius: 20,
+                  borderTopRightRadius: 20,
+                  paddingTop: 10,
+                  height: '85%'
+                }}>
+                  {/* Header Tabs */}
+                  <View style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-around',
+                    paddingVertical: 15,
+                    borderBottomWidth: 1,
+                    borderBottomColor: '#666'
+                  }}>
+                    <TouchableOpacity onPress={() => setIsReminderModalVisible(false)}>
+                      <Text style={{ color: '#fff', fontSize: 16 }}>Cancelar</Text>
+                    </TouchableOpacity>
+                    <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Novo Lembrete</Text>
+                    <TouchableOpacity onPress={handleAddReminder}>
+                      <Text style={{ color: '#fff', fontSize: 16 }}>Adicionar</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <ScrollView style={{ flex: 1 }}>
+                    {/* Campo de Nome do Lembrete */}
+                    <View style={{
+                      backgroundColor: '#d1d5db',
+                      margin: 15,
+                      borderRadius: 10,
+                      padding: 15
+                    }}>
+                      <TextInput
+                        value={newReminderTitle}
+                        onChangeText={setNewReminderTitle}
+                        placeholder="Nome do lembrete"
+                        placeholderTextColor="#9ca3af"
+                        style={{
+                          fontSize: 16,
+                          color: '#000',
+                          paddingVertical: 5,
+                          fontWeight: '500'
+                        }}
+                      />
+                    </View>
+
+                    {/* Campo de Descrição */}
+                    <View style={{
+                      backgroundColor: '#d1d5db',
+                      marginHorizontal: 15,
+                      marginBottom: 15,
+                      borderRadius: 10,
+                      padding: 15
+                    }}>
+                      <TextInput
+                        value={reminderDescription}
+                        onChangeText={setReminderDescription}
+                        placeholder="Informações adicionais..."
+                        placeholderTextColor="#9ca3af"
+                        style={{
+                          fontSize: 14,
+                          color: '#000',
+                          paddingVertical: 5
+                        }}
+                      />
+                    </View>
+
+                    {/* Detalhes Dropdown */}
+                    <TouchableOpacity
+                      onPress={() => setShowCalendar(!showCalendar)}
+                      style={{
+                        backgroundColor: '#d1d5db',
+                        marginHorizontal: 15,
+                        marginBottom: 15,
+                        borderRadius: 10,
+                        padding: 15,
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center'
+                      }}
+                    >
+                      <Text style={{ color: '#000', fontSize: 14 }}>Detalhes</Text>
+                      <Ionicons name={showCalendar ? "chevron-up" : "chevron-down"} size={20} color="#000" />
+                    </TouchableOpacity>
+
+                    {/* Calendário (aparece quando showCalendar é true) */}
+                    {showCalendar && (
+                      <View style={{
+                        backgroundColor: '#d1d5db',
+                        marginHorizontal: 15,
+                        borderRadius: 10,
+                        padding: 15
+                      }}>
+                        {/* Header do Calendário */}
+                        <View style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: 15
+                        }}>
+                          <TouchableOpacity onPress={() => changeMonth(-1)}>
+                            <Ionicons name="chevron-back" size={24} color="#000" />
+                          </TouchableOpacity>
+                          <Text style={{ fontSize: 16, fontWeight: '600', color: '#000' }}>
+                            {getMonthName(selectedDate)} {selectedDate.getFullYear()}
+                          </Text>
+                          <TouchableOpacity onPress={() => changeMonth(1)}>
+                            <Ionicons name="chevron-forward" size={24} color="#000" />
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* Dias da Semana */}
+                        <View style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-around',
+                          marginBottom: 10
+                        }}>
+                          {['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'].map((day) => (
+                            <Text key={day} style={{ fontSize: 10, color: '#6b7280', width: 35, textAlign: 'center' }}>
+                              {day}
+                            </Text>
+                          ))}
+                        </View>
+
+                        {/* Grade de Dias */}
+                        <View style={{ gap: 5 }}>
+                          {Array.from({ length: Math.ceil(getDaysInMonth(selectedDate).length / 7) }).map((_, weekIndex) => (
+                            <View key={weekIndex} style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+                              {getDaysInMonth(selectedDate).slice(weekIndex * 7, (weekIndex + 1) * 7).map((day, dayIndex) => (
+                                <TouchableOpacity
+                                  key={dayIndex}
+                                  onPress={() => {
+                                    if (day) {
+                                      const newDate = new Date(selectedDate);
+                                      newDate.setDate(day);
+                                      setSelectedDate(newDate);
+                                    }
+                                  }}
+                                  style={{
+                                    width: 35,
+                                    height: 35,
+                                    justifyContent: 'center',
+                                    alignItems: 'center',
+                                    backgroundColor: day === selectedDate.getDate() ? '#3b82f6' : 'transparent',
+                                    borderRadius: 17.5
+                                  }}
+                                >
+                                  <Text style={{ 
+                                    color: day === selectedDate.getDate() ? '#fff' : '#000', 
+                                    fontSize: 14 
+                                  }}>
+                                    {day || ''}
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          ))}
+                        </View>
+
+                        {/* Seleção de Hora */}
+                        <View style={{
+                          flexDirection: 'row',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          marginTop: 20,
+                          gap: 10
+                        }}>
+                          <View style={{ alignItems: 'center' }}>
+                            <Text style={{ fontSize: 10, color: '#6b7280', marginBottom: 5 }}>Hora</Text>
+                            <TouchableOpacity onPress={incrementHour}>
+                              <Ionicons name="chevron-up" size={20} color="#000" />
+                            </TouchableOpacity>
+                            <View style={{
+                              backgroundColor: '#9ca3af',
+                              borderRadius: 20,
+                              width: 50,
+                              height: 50,
+                              justifyContent: 'center',
+                              alignItems: 'center',
+                              marginVertical: 5
+                            }}>
+                              <Text style={{ fontSize: 18, fontWeight: '600', color: '#000' }}>
+                                {selectedHour.toString().padStart(2, '0')}
+                              </Text>
+                            </View>
+                            <TouchableOpacity onPress={decrementHour}>
+                              <Ionicons name="chevron-down" size={20} color="#000" />
+                            </TouchableOpacity>
+                          </View>
+
+                          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#000', marginTop: 20 }}>:</Text>
+
+                          <View style={{ alignItems: 'center' }}>
+                            <Text style={{ fontSize: 10, color: '#6b7280', marginBottom: 5 }}>Minuto</Text>
+                            <TouchableOpacity onPress={incrementMinute}>
+                              <Ionicons name="chevron-up" size={20} color="#000" />
+                            </TouchableOpacity>
+                            <View style={{
+                              backgroundColor: '#9ca3af',
+                              borderRadius: 20,
+                              width: 50,
+                              height: 50,
+                              justifyContent: 'center',
+                              alignItems: 'center',
+                              marginVertical: 5
+                            }}>
+                              <Text style={{ fontSize: 18, fontWeight: '600', color: '#000' }}>
+                                {selectedMinute.toString().padStart(2, '0')}
+                              </Text>
+                            </View>
+                            <TouchableOpacity onPress={decrementMinute}>
+                              <Ionicons name="chevron-down" size={20} color="#000" />
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      </View>
+                    )}
+                  </ScrollView>
+                </View>
+              </View>
+            </Modal>
+          </View>
+        );
       default:
         return null;
     }
   };
 
+  // Se estiver na tela de atividades ou lembretes, retorna apenas o conteúdo dela
+  if (activeScreen === "atividades" || activeScreen === "lembretes") {
+    return renderScreen();
+  }
+
+  // Para todas as outras telas, mantém o layout com header e footer
   return (
     <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
       {/* Header */}
@@ -287,12 +924,20 @@ export default function HomeResponsavelScreen() {
         {/* right icons (kept as-is) */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Ionicons name="person-circle-outline" size={35} color="#fff" />
-          <Ionicons name="log-out-outline" size={35} color="#fff" />
+          <TouchableOpacity onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={35} color="#fff" />
+          </TouchableOpacity>
         </View>
       </View>
 
-      {/* Conteúdo da Tela */}
-      <View style={{ flex: 1 }}>{renderScreen()}</View>
+      {/* Conteúdo da Tela com KeyboardAvoidingView */}
+      <KeyboardAvoidingView 
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        {renderScreen()}
+      </KeyboardAvoidingView>
 
       {/* Footer Navigation */}
       <View style={{
@@ -312,12 +957,12 @@ export default function HomeResponsavelScreen() {
         shadowOpacity: 0.25,
         shadowRadius: 3.84,
       }}>
-        <TouchableOpacity style={{ alignItems: 'center' }}>
+        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleHelp}>
           <Ionicons name="help-circle-outline" size={24} color="#fff" />
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Ajuda</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={{ alignItems: 'center' }}>
+        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleInfo}>
           <Ionicons name="information-circle-outline" size={24} color="#fff" />
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Info</Text>
         </TouchableOpacity>
@@ -327,6 +972,97 @@ export default function HomeResponsavelScreen() {
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Config</Text>
         </TouchableOpacity>
       </View>
+
+      {/* FAQ Modal */}
+      <Modal
+        visible={isFAQModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsFAQModalVisible(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <View style={{
+            backgroundColor: '#fff',
+            borderRadius: 20,
+            width: '90%',
+            maxHeight: '80%',
+            padding: 20
+          }}>
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 20
+            }}>
+              <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#003366' }}>
+                Perguntas Frequentes
+              </Text>
+              <TouchableOpacity onPress={() => setIsFAQModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color="#003366" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 500 }}>
+              {faqData.map((item, index) => (
+                <View key={index} style={{
+                  marginBottom: 10,
+                  borderWidth: 1,
+                  borderColor: '#e0e0e0',
+                  borderRadius: 10,
+                  overflow: 'hidden'
+                }}>
+                  <TouchableOpacity
+                    onPress={() => toggleFAQ(index)}
+                    style={{
+                      backgroundColor: expandedFAQIndex === index ? '#003366' : '#f5f5f5',
+                      padding: 15,
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <Text style={{
+                      fontSize: 14,
+                      fontWeight: '600',
+                      color: expandedFAQIndex === index ? '#fff' : '#003366',
+                      flex: 1
+                    }}>
+                      {item.question}
+                    </Text>
+                    <Ionicons
+                      name={expandedFAQIndex === index ? "chevron-up" : "chevron-down"}
+                      size={20}
+                      color={expandedFAQIndex === index ? '#fff' : '#003366'}
+                    />
+                  </TouchableOpacity>
+                  
+                  {expandedFAQIndex === index && (
+                    <View style={{
+                      backgroundColor: '#fff',
+                      padding: 15,
+                      borderTopWidth: 1,
+                      borderTopColor: '#e0e0e0'
+                    }}>
+                      <Text style={{
+                        fontSize: 13,
+                        color: '#4b5563',
+                        lineHeight: 20
+                      }}>
+                        {item.answer}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
