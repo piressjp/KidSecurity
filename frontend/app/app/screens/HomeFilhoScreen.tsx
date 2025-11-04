@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal } from "react-native";
+ import React, { useRef, useState } from "react";
+import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { HomeContent } from "../../components/Home/HomeContent";
@@ -12,7 +12,36 @@ export default function HomeFilhoScreen() {
   const [activeScreen, setActiveScreen] = useState<FilhoScreenType>("home");
   const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
   const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
+  const [isSOSConfirmVisible, setIsSOSConfirmVisible] = useState(false);
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
+
+  // SOS draggable button setup
+  const initialX = Math.max(20, width - 100);
+  const initialY = Math.max(120, height - 280);
+  const pan = useRef(new Animated.ValueXY({ x: initialX, y: initialY })).current;
+  const wasDraggingRef = useRef(false);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 2 || Math.abs(gestureState.dy) > 2,
+      onPanResponderGrant: () => {
+        wasDraggingRef.current = false;
+        pan.setOffset({ x: (pan as any).x.__getValue(), y: (pan as any).y.__getValue() });
+        pan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], { useNativeDriver: false }),
+      onPanResponderRelease: (_, gesture) => {
+        pan.flattenOffset();
+        const moved = Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6;
+        if (!moved) {
+          // Treat as tap -> open custom confirmation modal (does not close on Confirm)
+          setIsSOSConfirmVisible(true);
+        }
+      },
+    })
+  ).current;
 
     // accept any because shared HomeContent may call values outside FilhoScreenType
     const handleScreenChange = (screen: any) => {
@@ -271,6 +300,83 @@ export default function HomeFilhoScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* SOS Confirmation Modal */}
+      <Modal
+        visible={isSOSConfirmVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setIsSOSConfirmVisible(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <View style={{
+            backgroundColor: '#fff',
+            width: '85%',
+            borderRadius: 16,
+            padding: 20
+          }}>
+            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+              <Ionicons name="notifications" size={36} color="#ef4444" />
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 }}>
+              Enviar SOS
+            </Text>
+            <Text style={{ fontSize: 14, color: '#4b5563', textAlign: 'center', marginBottom: 16 }}>
+              Deseja enviar o alerta de SOS?
+            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#e5e7eb', paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}
+                onPress={() => setIsSOSConfirmVisible(false)}
+              >
+                <Text style={{ color: '#111827', fontWeight: '600' }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#ef4444', paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}
+                onPress={() => { /* clicável mas não fecha */ }}
+                activeOpacity={0.8}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700' }}>Confirmar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Floating SOS Button (Draggable) */}
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={[
+          {
+            position: 'absolute',
+            zIndex: 100,
+            elevation: 8,
+          },
+          { transform: pan.getTranslateTransform() },
+        ]}
+      >
+        <View
+          style={{
+            width: 70,
+            height: 70,
+            borderRadius: 35,
+            backgroundColor: '#ef4444',
+            justifyContent: 'center',
+            alignItems: 'center',
+            shadowColor: '#000',
+            shadowOpacity: 0.25,
+            shadowRadius: 6,
+            shadowOffset: { width: 0, height: 2 },
+          }}
+        >
+          <Ionicons name="notifications" size={34} color="#fff" />
+        </View>
+      </Animated.View>
     </View>
   );
 }
