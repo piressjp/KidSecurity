@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Cors;
 using api.Data;
 using api.Models;
 using api.DTO.Requests;
+using api.DTO.Responses;
+using api.Services;
+using BCrypt.Net;
 
 namespace api.Controllers
 {
@@ -13,19 +16,42 @@ namespace api.Controllers
     public class AuthController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly JwtService _jwtService;
 
-        public AuthController(AppDbContext context)
+        public AuthController(AppDbContext context, JwtService jwtService)
         {
             _context = context;
+            _jwtService = jwtService;
         }
 
         [HttpPost("login")]
-        public IActionResult Login([FromBody] LoginRequest request)
+        public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            if (request.Email == "teste@teste.com" && request.Senha == "123456")
-                return Ok(new { token = "fake-jwt-token" });
+            if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Senha))
+                return BadRequest(new { message = "Email e senha são obrigatórios." });
 
-            return Unauthorized();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+            
+            if (user == null)
+                return Unauthorized(new { message = "Email ou senha inválidos." });
+
+            // Verificar senha com BCrypt
+            if (!BCrypt.Net.BCrypt.Verify(request.Senha, user.Senha))
+                return Unauthorized(new { message = "Email ou senha inválidos." });
+
+            // Gerar token JWT
+            var token = _jwtService.GenerateToken(user.Id, user.Email, user.AccountType);
+
+            var response = new LoginResponse
+            {
+                Token = token,
+                UserId = user.Id,
+                Email = user.Email,
+                Nome = user.Nome,
+                AccountType = user.AccountType
+            };
+
+            return Ok(response);
         }
 
         [HttpPost("register")]
@@ -34,23 +60,36 @@ namespace api.Controllers
             if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Senha))
                 return BadRequest(new { message = "Email e senha são obrigatórios." });
 
-            var existing = await _context.Set<User>().FirstOrDefaultAsync(u => u.Email == request.Email);
+            if (string.IsNullOrWhiteSpace(request.Nome))
+                return BadRequest(new { message = "Nome é obrigatório." });
+
+            var existing = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
             if (existing != null)
                 return Conflict(new { message = "Email já cadastrado." });
 
+            // Hash da senha com BCrypt
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Senha);
+
             var user = new User
             {
-                Nome = request.Nome ?? string.Empty,
+                Nome = request.Nome,
                 Email = request.Email,
-                Senha = request.Senha,
+                Senha = hashedPassword,
                 AccountType = request.AccountType ?? "responsavel"
             };
 
-            _context.Set<User>().Add(user);
+            _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(Register), new { id = user.Id }, new { user.Id, user.Email, user.Nome, user.AccountType });
-        }
+            var response = new UserResponse
+            {
+                Id = user.Id,
+                Email = user.Email,
+                Nome = user.Nome,
+                AccountType = user.AccountType
+            };
 
+            return CreatedAtAction(nameof(Register), new { id = user.Id }, response);
+        }
     }
 }

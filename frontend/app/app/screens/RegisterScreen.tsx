@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, Image, Alert, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { API_ENDPOINTS } from "../../config/api";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -26,8 +27,7 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      const baseUrl = "http://localhost:5165";
-      const res = await fetch(`${baseUrl}/api/auth/register`, {
+      const res = await fetch(API_ENDPOINTS.REGISTER, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ Nome: nome, Email: email, Senha: senha, AccountType: accountType }),
@@ -36,12 +36,12 @@ export default function RegisterScreen() {
       if (res.status === 201 || res.ok) {
         const data = await res.json();
         console.log("registered", data);
-        Alert.alert("Sucesso", "Cadastro realizado com sucesso.", [
+        Alert.alert("Sucesso", "Cadastro realizado com sucesso. Faça login para continuar.", [
           {
             text: "OK",
             onPress: () => {
-              if (accountType === "responsavel") router.replace("/screens/HomeResponsavelScreen");
-              else router.replace("/screens/HomeFilhoScreen");
+              // Redireciona para a tela de login após cadastro
+              router.replace("/screens/LoginScreen");
             },
           },
         ]);

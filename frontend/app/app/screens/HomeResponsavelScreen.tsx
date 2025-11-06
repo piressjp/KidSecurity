@@ -1,10 +1,15 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, TextInput, FlatList, Modal, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import MapView, { Marker } from "react-native-maps";
 import ProfileCard from "../../components/Home/ui/ProfileCard";
 import { ResponsavelScreenType, FilhoScreenType } from "../types/screens";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { API_ENDPOINTS } from "../../config/api";
+import { initRealtime } from "../config/realtime";
+import * as Notifications from "expo-notifications";
+import Constants from "expo-constants";
 
 // Using the shared HomeContent component (frontend/app/components/Home/HomeContent)
 // which exposes a fixed set of menu buttons. We pass only setActiveScreen to it.
@@ -14,8 +19,8 @@ export default function HomeResponsavelScreen() {
   const [messageText, setMessageText] = useState<string>("");
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [newActivityTitle, setNewActivityTitle] = useState("");
-  const [activities, setActivities] = useState<Array<{ id: string; title: string }>>([]);
-  const [reminders, setReminders] = useState<Array<{ id: string; title: string }>>([]);
+  const [activities, setActivities] = useState<{ id: number; titulo: string; concluida: boolean }[]>([]);
+  const [reminders, setReminders] = useState<{ id: number; titulo: string; descricao?: string | null; dataLembrete?: string | null }[]>([]);
   const [isReminderModalVisible, setIsReminderModalVisible] = useState(false);
   const [newReminderTitle, setNewReminderTitle] = useState("");
   const [reminderDescription, setReminderDescription] = useState("");
@@ -26,11 +31,176 @@ export default function HomeResponsavelScreen() {
   const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
   const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
   const router = useRouter();
+  const realtimeRef = useRef<any>(null);
   
   type Message = { id: string; text: string; from: "me" | "other" };
   const [messages, setMessages] = useState<Message[]>([
     { id: "1", text: "-Olá pai, está tudo bem!", from: "other" },
   ]);
+
+  // Push notifications: registra token e escuta alertas em tempo real
+  useEffect(() => {
+    let subscription: Notifications.Subscription | undefined;
+
+    (async () => {
+      const authRaw = await AsyncStorage.getItem("@kidsecurity:auth");
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string; accountType?: string };
+      if (auth.accountType !== "responsavel") return;
+
+      // Em Expo Go (appOwnership === 'expo') as push notifications não são suportadas.
+      if (Constants.appOwnership === 'expo') {
+        console.warn('Executando no Expo Go - pulando registro de push notifications. Faça um Development Build para testar.');
+        return;
+      }
+
+      // Pede permissão e obtém token
+      const { status: existingStatus } = await Notifications.getPermissionsAsync();
+      let finalStatus = existingStatus;
+      if (existingStatus !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+      }
+      if (finalStatus !== 'granted') {
+        console.warn('Permissão de notificações não concedida.');
+        return;
+      }
+
+      // Config handler (mostrar alerta quando app estiver em foreground)
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+          // Novos campos exigidos no iOS (SDK 54)
+          shouldShowBanner: true,
+          shouldShowList: true,
+        } as any),
+      });
+
+      // Obter token somente quando houver projectId (development build / standalone)
+      const projectId = (Constants as any)?.expoConfig?.extra?.eas?.projectId;
+      if (!projectId) {
+        console.warn('Sem projectId no manifest - necessário Development Build. Pulando registro de push.');
+        return;
+      }
+      const expoToken = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+
+      // Envia token ao backend
+      try {
+        await fetch(API_ENDPOINTS.SAVE_PUSH_TOKEN(auth.userId), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}),
+          },
+          body: JSON.stringify({ pushToken: expoToken }),
+        });
+      } catch (e) {
+        console.warn('Falha ao salvar push token', e);
+      }
+
+      // Listener para tratar payloads
+      subscription = Notifications.addNotificationReceivedListener((notification) => {
+        const data = notification.request.content.data as any;
+        const type = data?.type;
+        if (type === 'battery_low') {
+          Alert.alert('Atenção', notification.request.content.body || 'Bateria baixa');
+        }
+      });
+    })();
+
+    return () => {
+      if (subscription && typeof subscription.remove === 'function') {
+        subscription.remove();
+      }
+    };
+  }, []);
+
+  // Carregar listas quando entrar nas telas
+  useEffect(() => {
+    if (activeScreen === "atividades") loadActivities();
+    if (activeScreen === "lembretes") loadReminders();
+  }, [activeScreen]);
+
+  // Conectar ao hub de tempo real (SignalR) e atualizar atividades ao vivo
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+        if (!authRaw) return;
+        const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+
+        const connection = await initRealtime(auth.userId, auth.token, {
+          onAtividadeAtualizada: () => { if (mounted) loadActivities(); },
+          onAtividadeDeletada: () => { if (mounted) loadActivities(); },
+          onLembreteAtualizado: () => { if (mounted) loadReminders(); },
+          onLembreteDeletado: () => { if (mounted) loadReminders(); },
+        });
+        realtimeRef.current = connection;
+      } catch (e) {
+        console.warn('Falha ao conectar em tempo real', e);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      if (realtimeRef.current) {
+        realtimeRef.current.stop().catch(() => {});
+        realtimeRef.current = null;
+      }
+    };
+  }, []);
+
+  const loadActivities = async () => {
+    try {
+      const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      
+      if (!selectedChildRaw || !authRaw) return;
+
+      const selectedChild = JSON.parse(selectedChildRaw);
+      const auth = JSON.parse(authRaw);
+
+      const response = await fetch(API_ENDPOINTS.ATIVIDADES_BY_FILHO(selectedChild.id), {
+        headers: {
+          'Authorization': `Bearer ${auth.token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setActivities(data);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar atividades:', error);
+    }
+  };
+
+  const loadReminders = async () => {
+    try {
+      const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!selectedChildRaw || !authRaw) return;
+
+      const selectedChild = JSON.parse(selectedChildRaw);
+      const auth = JSON.parse(authRaw);
+
+      const response = await fetch(API_ENDPOINTS.LEMBRETES_BY_FILHO(selectedChild.id), {
+        headers: {
+          'Authorization': `Bearer ${auth.token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setReminders(data);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar lembretes:', error);
+    }
+  };
 
   // accept union to satisfy HomeContent signature
   const handleScreenChange = (screen: ResponsavelScreenType | FilhoScreenType) => {
@@ -114,30 +284,102 @@ export default function HomeResponsavelScreen() {
     }
   ];
 
-  const handleAddActivity = () => {
+  const handleAddActivity = async () => {
     // Validação do campo obrigatório
     if (!newActivityTitle.trim()) {
       Alert.alert("Atenção", "O campo de título é obrigatório.");
       return;
     }
     
-    // Botão clicável mas não adiciona nada por enquanto
-    setNewActivityTitle("");
-    setIsModalVisible(false);
+    try {
+      // Buscar dados do filho selecionado e do responsável
+      const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      
+      if (!selectedChildRaw || !authRaw) {
+        Alert.alert("Erro", "Dados de autenticação não encontrados.");
+        return;
+      }
+
+      const selectedChild = JSON.parse(selectedChildRaw);
+      const auth = JSON.parse(authRaw);
+
+      // Criar atividade no backend
+      const response = await fetch(API_ENDPOINTS.ATIVIDADES, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${auth.token}`,
+        },
+        body: JSON.stringify({
+          titulo: newActivityTitle.trim(),
+          filhoId: selectedChild.id,
+          responsavelId: auth.userId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Falha ao criar atividade');
+      }
+
+      const novaAtividade = await response.json();
+      
+      // Atualizar lista local
+      setActivities(prev => [novaAtividade, ...prev]);
+      
+      setNewActivityTitle("");
+      setIsModalVisible(false);
+      Alert.alert("Sucesso", "Atividade criada com sucesso!");
+    } catch (error) {
+      console.error('Erro ao criar atividade:', error);
+      Alert.alert("Erro", "Não foi possível criar a atividade.");
+    }
   };
 
   const handleAddReminder = () => {
-    // Validação dos campos obrigatórios
-    if (!newReminderTitle.trim() || !reminderDescription.trim()) {
-      Alert.alert("Atenção", "Os campos de título e descrição são obrigatórios.");
-      return;
-    }
-    
-    // Botão clicável mas não adiciona nada por enquanto
-    setNewReminderTitle("");
-    setReminderDescription("");
-    setShowCalendar(false);
-    setIsReminderModalVisible(false);
+    (async () => {
+      if (!newReminderTitle.trim() || !reminderDescription.trim()) {
+        Alert.alert("Atenção", "Os campos de título e descrição são obrigatórios.");
+        return;
+      }
+      try {
+        const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
+        const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+        if (!selectedChildRaw || !authRaw) {
+          Alert.alert("Erro", "Dados de autenticação não encontrados.");
+          return;
+        }
+        const selectedChild = JSON.parse(selectedChildRaw);
+        const auth = JSON.parse(authRaw);
+
+        const body: any = {
+          titulo: newReminderTitle.trim(),
+          descricao: reminderDescription.trim(),
+          filhoId: selectedChild.id,
+          responsavelId: auth.userId,
+        };
+
+        const response = await fetch(API_ENDPOINTS.LEMBRETES, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${auth.token}`,
+          },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error('Falha ao criar lembrete');
+
+        const novo = await response.json();
+        setReminders(prev => [novo, ...prev]);
+        setNewReminderTitle("");
+        setReminderDescription("");
+        setShowCalendar(false);
+        setIsReminderModalVisible(false);
+      } catch (e) {
+        console.error('Erro ao criar lembrete:', e);
+        Alert.alert('Erro', 'Não foi possível criar o lembrete.');
+      }
+    })();
   };
 
   const getMonthName = (date: Date) => {
@@ -317,20 +559,6 @@ export default function HomeResponsavelScreen() {
       setMessageText("");
     };
 
-    const renderItem = ({ item }: { item: Message }) => (
-      <View style={{ width: '100%', alignItems: item.from === 'me' ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
-        <View style={{
-          backgroundColor: item.from === 'me' ? '#2ecc71' : '#e9e9e9',
-          paddingHorizontal: 12,
-          paddingVertical: 10,
-          borderRadius: 14,
-          maxWidth: '85%',
-        }}>
-          <Text style={{ color: item.from === 'me' ? '#003366' : '#000' }}>{item.text}</Text>
-        </View>
-      </View>
-    );
-
     return (
       <View>
         <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Bate-Papo</Text>
@@ -340,14 +568,21 @@ export default function HomeResponsavelScreen() {
           margin: 15,
           borderRadius: 15,
         }}>
-          <View style={{ height: 140 }}>
-            <FlatList
-              data={messages}
-              keyExtractor={(i) => i.id}
-              renderItem={renderItem}
-              contentContainerStyle={{ paddingHorizontal: 6 }}
-            />
-          </View>
+          <ScrollView style={{ maxHeight: 140 }} contentContainerStyle={{ paddingHorizontal: 6 }}>
+            {messages.map((item) => (
+              <View key={item.id} style={{ width: '100%', alignItems: item.from === 'me' ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
+                <View style={{
+                  backgroundColor: item.from === 'me' ? '#2ecc71' : '#e9e9e9',
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  borderRadius: 14,
+                  maxWidth: '85%',
+                }}>
+                  <Text style={{ color: item.from === 'me' ? '#003366' : '#000' }}>{item.text}</Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
             <TextInput
@@ -415,6 +650,7 @@ export default function HomeResponsavelScreen() {
         <ScrollView 
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 100 }} // Espaço para o footer
+          nestedScrollEnabled={true}
         >
           <ProfileCard />
           {renderTaskManagement()}
@@ -428,7 +664,7 @@ export default function HomeResponsavelScreen() {
     switch (activeScreen) {
 case "atividades":
   return (
-    <View style={{ flex: 1, backgroundColor: "#003366" }}>
+    <View style={{ flex: 1, backgroundColor: "#003366", paddingBottom: 100 }}>
       {/* Back Button */}
       <TouchableOpacity 
         onPress={() => handleScreenChange("home")}
@@ -436,7 +672,7 @@ case "atividades":
           position: 'absolute',
           top: 20,
           left: 15,
-          zIndex: 1
+          zIndex: 10
         }}
       >
         <Ionicons name="arrow-back-circle-outline" size={35} color="#fff" />
@@ -445,7 +681,7 @@ case "atividades":
       {/* Title Section */}
       <View style={{ 
         marginTop: 80,
-        marginBottom: 40,
+        marginBottom: 20,
         paddingHorizontal: 20
       }}>
         <Text style={{ 
@@ -457,28 +693,33 @@ case "atividades":
         </Text>
       </View>
 
-      {/* Content - Lista ou Empty State */}
-      <View style={{ 
-        flex: 1,
-        paddingHorizontal: 20
-      }}>
-        {activities.length > 0 ? (
-          <FlatList
-            data={activities}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <View style={{
-                backgroundColor: "#0b2d4d",
-                padding: 15,
-                borderRadius: 10,
-                marginBottom: 10
-              }}>
-                <Text style={{ color: "#fff", fontSize: 16 }}>{item.title}</Text>
-              </View>
+      {/* Lista de Atividades com FlatList */}
+      <FlatList
+        data={activities}
+        keyExtractor={(item) => item.id.toString()}
+        contentContainerStyle={{ 
+          paddingHorizontal: 20,
+          paddingBottom: 100,
+          flexGrow: 1
+        }}
+        renderItem={({ item }) => (
+          <View style={{
+            backgroundColor: "#0b2d4d",
+            padding: 15,
+            borderRadius: 10,
+            marginBottom: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between"
+          }}>
+            <Text style={{ color: "#fff", fontSize: 16, flex: 1 }}>{item.titulo}</Text>
+            {item.concluida && (
+              <Ionicons name="checkmark-circle" size={24} color="#2ecc71" />
             )}
-          />
-        ) : (
-          <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={{ flex: 1, justifyContent: "center", alignItems: "center", minHeight: 300 }}>
             <Text style={{ 
               fontSize: 18,
               color: "#fff",
@@ -487,8 +728,8 @@ case "atividades":
               Nenhuma atividade
             </Text>
           </View>
-        )}
-      </View>
+        }
+      />
 
       {/* Botão Nova Atividade */}
       <View style={{
@@ -570,7 +811,7 @@ case "atividades":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Relatório de Atividades</Text>;
       case "lembretes":
         return (
-          <View style={{ flex: 1, backgroundColor: "#003366" }}>
+          <View style={{ flex: 1, backgroundColor: "#003366", paddingBottom: 100 }}>
             {/* Back Button */}
             <TouchableOpacity 
               onPress={() => handleScreenChange("home")}
@@ -578,7 +819,7 @@ case "atividades":
                 position: 'absolute',
                 top: 20,
                 left: 15,
-                zIndex: 1
+                zIndex: 10
               }}
             >
               <Ionicons name="arrow-back-circle-outline" size={35} color="#fff" />
@@ -587,7 +828,7 @@ case "atividades":
             {/* Title Section */}
             <View style={{ 
               marginTop: 80,
-              marginBottom: 40,
+              marginBottom: 20,
               paddingHorizontal: 20
             }}>
               <Text style={{ 
@@ -599,28 +840,27 @@ case "atividades":
               </Text>
             </View>
 
-            {/* Content - Lista ou Empty State */}
-            <View style={{ 
-              flex: 1,
-              paddingHorizontal: 20
-            }}>
-              {reminders.length > 0 ? (
-                <FlatList
-                  data={reminders}
-                  keyExtractor={(item) => item.id}
-                  renderItem={({ item }) => (
-                    <View style={{
-                      backgroundColor: "#0b2d4d",
-                      padding: 15,
-                      borderRadius: 10,
-                      marginBottom: 10
-                    }}>
-                      <Text style={{ color: "#fff", fontSize: 16 }}>{item.title}</Text>
-                    </View>
-                  )}
-                />
-              ) : (
-                <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+            {/* Lista de Lembretes com FlatList */}
+            <FlatList
+              data={reminders}
+              keyExtractor={(item) => item.id.toString()}
+              contentContainerStyle={{ 
+                paddingHorizontal: 20,
+                paddingBottom: 100,
+                flexGrow: 1
+              }}
+              renderItem={({ item }) => (
+                <View style={{
+                  backgroundColor: "#0b2d4d",
+                  padding: 15,
+                  borderRadius: 10,
+                  marginBottom: 10
+                }}>
+                  <Text style={{ color: "#fff", fontSize: 16 }}>{item.titulo}</Text>
+                </View>
+              )}
+              ListEmptyComponent={
+                <View style={{ flex: 1, justifyContent: "center", alignItems: "center", minHeight: 300 }}>
                   <Text style={{ 
                     fontSize: 18,
                     color: "#fff",
@@ -629,8 +869,8 @@ case "atividades":
                     Nenhum lembrete
                   </Text>
                 </View>
-              )}
-            </View>
+              }
+            />
 
             {/* Botão Novo Lembrete */}
             <View style={{
@@ -923,7 +1163,9 @@ case "atividades":
 
         {/* right icons (kept as-is) */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Ionicons name="person-circle-outline" size={35} color="#fff" />
+          <TouchableOpacity onPress={() => router.push("/screens/AccessAccountScreen")}>
+            <Ionicons name="person-circle-outline" size={35} color="#fff" />
+          </TouchableOpacity>
           <TouchableOpacity onPress={handleLogout}>
             <Ionicons name="log-out-outline" size={35} color="#fff" />
           </TouchableOpacity>

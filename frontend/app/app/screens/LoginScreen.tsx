@@ -10,6 +10,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { API_ENDPOINTS } from "../../config/api";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -21,9 +23,7 @@ export default function LoginScreen() {
 
   async function handleLogin() {
     try {
-      // Ajuste a baseURL conforme seu backend (localhost, 10.0.2.2, ou IP da máquina)
-      const baseUrl = "http://localhost:5165";
-      const res = await fetch(`${baseUrl}/api/auth/login`, {
+      const res = await fetch(API_ENDPOINTS.LOGIN, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ Email: email, Senha: senha }),
@@ -31,6 +31,8 @@ export default function LoginScreen() {
 
       if (res.ok) {
         const data = await res.json();
+        // Espera-se { token, userId, email, nome, accountType }
+        await AsyncStorage.setItem("@kidsecurity:auth", JSON.stringify(data));
         console.log("login ok", data);
         if (accountType === "responsavel") {
           // Após login do responsável, ir para a tela "Acessar conta"

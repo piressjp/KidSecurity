@@ -9,5 +9,20 @@ namespace api.Models
         public string Senha { get; set; } = string.Empty;
         // account type: "responsavel" | "filho"
         public string AccountType { get; set; } = "responsavel";
+        
+        // Dados adicionais do perfil
+        public DateTime? DataNascimento { get; set; }
+        public string? FotoPerfilUrl { get; set; }
+        public string? PushToken { get; set; }
+        
+        // Dados de monitoramento (apenas para filhos)
+        public int TempoUsoHoje { get; set; } = 0; // em minutos
+        public int BateriaNivel { get; set; } = 100; // percentual 0-100
+        public DateTime? UltimaAtualizacao { get; set; }
+        
+        // Relacionamento: Se é responsável, pode ter vários filhos
+        public int? ResponsavelId { get; set; }
+        public User? Responsavel { get; set; }
+        public ICollection<User> Filhos { get; set; } = new List<User>();
     }
 }

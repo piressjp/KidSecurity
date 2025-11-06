@@ -1,9 +1,14 @@
- import React, { useRef, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { HomeContent } from "../../components/Home/HomeContent";
 import { FilhoScreenType } from "../types/screens";
+import { DeviceMonitoringService } from "../services/DeviceMonitoringService";
+import ProfileCardFilho from "../../components/Home/ui/ProfileCardFilho";
+import { API_ENDPOINTS } from "../../config/api";
+import { initRealtime } from "../config/realtime";
 
 // Using the shared HomeContent component (frontend/app/components/Home/HomeContent)
 // which exposes a fixed set of menu buttons. We pass only setActiveScreen to it.
@@ -13,8 +18,137 @@ export default function HomeFilhoScreen() {
   const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
   const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
   const [isSOSConfirmVisible, setIsSOSConfirmVisible] = useState(false);
+  const [activities, setActivities] = useState<{ id: number; titulo: string; concluida: boolean }[]>([]);
+  const [reminders, setReminders] = useState<{ id: number; titulo: string; descricao?: string | null; dataLembrete?: string | null }[]>([]);
   const router = useRouter();
   const { width, height } = useWindowDimensions();
+  const realtimeRef = useRef<any>(null);
+
+  // Inicia o monitoramento do dispositivo (tempo de uso/bateria) ao entrar na tela do filho
+  useEffect(() => {
+    DeviceMonitoringService.startMonitoring();
+    return () => DeviceMonitoringService.stopMonitoring();
+  }, []);
+
+  // Carregar atividades quando entrar na tela de atividades
+  useEffect(() => {
+    if (activeScreen === "atividades") {
+      loadActivities();
+    }
+    if (activeScreen === "lembretes") {
+      loadReminders();
+    }
+  }, [activeScreen]);
+
+  // Conectar SignalR para receber atualizações ao vivo
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+        if (!authRaw) return;
+        const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+
+        const connection = await initRealtime(auth.userId, auth.token, {
+          onAtividadeAtualizada: () => {
+            if (mounted) loadActivities();
+          },
+          onAtividadeDeletada: () => {
+            if (mounted) loadActivities();
+          },
+          onLembreteAtualizado: () => {
+            if (mounted) loadReminders();
+          },
+          onLembreteDeletado: () => {
+            if (mounted) loadReminders();
+          },
+        });
+        realtimeRef.current = connection;
+      } catch (e) {
+        console.warn('Falha ao conectar em tempo real (filho)', e);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      if (realtimeRef.current) {
+        realtimeRef.current.stop().catch(() => {});
+        realtimeRef.current = null;
+      }
+    };
+  }, []);
+
+  const loadActivities = async () => {
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+
+      const response = await fetch(API_ENDPOINTS.ATIVIDADES_BY_FILHO(auth.userId), {
+        headers: {
+          'Authorization': `Bearer ${auth.token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setActivities(data);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar atividades:', error);
+    }
+  };
+
+  const loadReminders = async () => {
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+
+      const response = await fetch(API_ENDPOINTS.LEMBRETES_BY_FILHO(auth.userId), {
+        headers: {
+          'Authorization': `Bearer ${auth.token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setReminders(data);
+      }
+    } catch (error) {
+      console.error('Erro ao carregar lembretes:', error);
+    }
+  };
+
+  const toggleAtividade = async (atividadeId: number, concluidaAtual: boolean) => {
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+
+      const auth = JSON.parse(authRaw) as { token?: string };
+
+      const response = await fetch(API_ENDPOINTS.MARCAR_ATIVIDADE_CONCLUIDA(atividadeId), {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${auth.token}`,
+        },
+        body: JSON.stringify(!concluidaAtual),
+      });
+
+      if (response.ok) {
+        // Atualizar lista local
+        setActivities(prev => prev.map(a => 
+          a.id === atividadeId ? { ...a, concluida: !concluidaAtual } : a
+        ));
+      }
+    } catch (error) {
+      console.error('Erro ao atualizar atividade:', error);
+      Alert.alert('Erro', 'Não foi possível atualizar a atividade.');
+    }
+  };
 
   // SOS draggable button setup
   const initialX = Math.max(20, width - 100);
@@ -127,15 +261,199 @@ export default function HomeFilhoScreen() {
   const renderScreen = () => {
     switch (activeScreen) {
       case "atividades":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Minhas Atividades</Text>;
+        return (
+          <View style={{ flex: 1, backgroundColor: "#003366" }}>
+            {/* Back Button */}
+            <TouchableOpacity 
+              onPress={() => handleScreenChange("home")}
+              style={{ 
+                position: 'absolute',
+                top: 20,
+                left: 15,
+                zIndex: 1
+              }}
+            >
+              <Ionicons name="arrow-back-circle-outline" size={35} color="#fff" />
+            </TouchableOpacity>
+
+            {/* Title Section */}
+            <View style={{ 
+              marginTop: 80,
+              marginBottom: 40,
+              paddingHorizontal: 20
+            }}>
+              <Text style={{ 
+                color: "#fff", 
+                fontSize: 40, 
+                fontWeight: "600",
+              }}>
+                Minhas Atividades
+              </Text>
+            </View>
+
+            {/* Content - Lista ou Empty State */}
+            <View style={{ 
+              flex: 1,
+              paddingHorizontal: 20
+            }}>
+              {activities.length > 0 ? (
+                <FlatList
+                  data={activities}
+                  keyExtractor={(item) => item.id.toString()}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity 
+                      onPress={() => toggleAtividade(item.id, item.concluida)}
+                      style={{
+                        backgroundColor: "#0b2d4d",
+                        padding: 15,
+                        borderRadius: 10,
+                        marginBottom: 10,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12
+                      }}
+                    >
+                      <View style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        borderWidth: 2,
+                        borderColor: item.concluida ? "#2ecc71" : "#fff",
+                        backgroundColor: item.concluida ? "#2ecc71" : "transparent",
+                        justifyContent: "center",
+                        alignItems: "center"
+                      }}>
+                        {item.concluida && (
+                          <Ionicons name="checkmark" size={16} color="#fff" />
+                        )}
+                      </View>
+                      <Text style={{ 
+                        color: "#fff", 
+                        fontSize: 16,
+                        flex: 1,
+                        textDecorationLine: item.concluida ? "line-through" : "none",
+                        opacity: item.concluida ? 0.6 : 1
+                      }}>
+                        {item.titulo}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  nestedScrollEnabled={true}
+                />
+              ) : (
+                <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+                  <Text style={{ 
+                    fontSize: 18,
+                    color: "#fff",
+                    marginBottom: 20
+                  }}>
+                    Nenhuma atividade
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+        );
+      case "lembretes":
+        return (
+          <View style={{ flex: 1, backgroundColor: "#003366" }}>
+            {/* Back Button */}
+            <TouchableOpacity 
+              onPress={() => handleScreenChange("home")}
+              style={{ 
+                position: 'absolute',
+                top: 20,
+                left: 15,
+                zIndex: 1
+              }}
+            >
+              <Ionicons name="arrow-back-circle-outline" size={35} color="#fff" />
+            </TouchableOpacity>
+
+            {/* Title Section */}
+            <View style={{ 
+              marginTop: 80,
+              marginBottom: 40,
+              paddingHorizontal: 20
+            }}>
+              <Text style={{ 
+                color: "#fff", 
+                fontSize: 40, 
+                fontWeight: "600",
+              }}>
+                Lembretes
+              </Text>
+            </View>
+
+            {/* Content - Lista ou Empty State */}
+            <View style={{ 
+              flex: 1,
+              paddingHorizontal: 20
+            }}>
+              {reminders.length > 0 ? (
+                <FlatList
+                  data={reminders}
+                  keyExtractor={(item) => item.id.toString()}
+                  renderItem={({ item }) => (
+                    <View style={{
+                      backgroundColor: "#0b2d4d",
+                      padding: 15,
+                      borderRadius: 10,
+                      marginBottom: 10
+                    }}>
+                      <Text style={{ 
+                        color: "#fff", 
+                        fontSize: 18,
+                        fontWeight: "600",
+                        marginBottom: 5
+                      }}>
+                        {item.titulo}
+                      </Text>
+                      {item.descricao && (
+                        <Text style={{ 
+                          color: "#ddd", 
+                          fontSize: 14,
+                          marginTop: 5
+                        }}>
+                          {item.descricao}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  nestedScrollEnabled={true}
+                />
+              ) : (
+                <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+                  <Text style={{ 
+                    fontSize: 18,
+                    color: "#9CA3AF",
+                    marginBottom: 20
+                  }}>
+                    Nenhum Lembrete Registrado
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+        );
       case "tarefas":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tarefas Pendentes</Text>;
       case "conquistas":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Minhas Conquistas</Text>;
     default:
-      return <HomeContent setActiveScreen={handleScreenChange} />;
+      return (
+        <>
+          <ProfileCardFilho />
+          <HomeContent setActiveScreen={handleScreenChange} />
+        </>
+      );
     }
   };
+
+  // Se estiver na tela de atividades ou lembretes, retorna apenas o conteúdo dela
+  if (activeScreen === "atividades" || activeScreen === "lembretes") {
+    return renderScreen();
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>

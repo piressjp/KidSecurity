@@ -1,5 +1,10 @@
 using api.Data;
+using api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using api.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,16 +19,50 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         )
     );
 
+// JWT Service
+builder.Services.AddScoped<JwtService>();
+
+// HttpClient and Push Notification Service
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<PushNotificationService>();
+
+// JWT Authentication
+var jwtKey = builder.Configuration["Jwt:Key"] ?? "ChaveSuperSecretaParaDesenvolvimento123!@#";
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "KidSecurityAPI";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "KidSecurityApp";
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = jwtIssuer,
+        ValidAudience = jwtAudience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+    };
+});
+
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
 
 // Add CORS
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+        policy
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials()
+            .SetIsOriginAllowed(_ => true); // Dev-only: allow all origins for websockets
     });
 });
 
@@ -38,8 +77,13 @@ if (app.Environment.IsDevelopment())
 // Enable CORS
 app.UseCors();
 
+// Servir arquivos estáticos (para uploads de fotos, etc.)
+app.UseStaticFiles();
+
 // app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<RealtimeHub>("/hubs/realtime");
 
 app.Run();

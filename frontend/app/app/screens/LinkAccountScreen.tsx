@@ -1,14 +1,77 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Image, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_ENDPOINTS } from '../../config/api';
 
 export default function LinkAccountScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams();
+  const [loading, setLoading] = useState(false);
+  const [responsavelId, setResponsavelId] = useState<number | null>(null);
 
-  const handleGenerateCode = () => {
-    // Ação para gerar código
-    console.log('Gerar código pressionado');
+  // Obtém o ID do responsável do auth salvo
+  useEffect(() => {
+    (async () => {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (authRaw) {
+        try {
+          const auth = JSON.parse(authRaw) as { userId: number };
+          setResponsavelId(auth.userId);
+        } catch {}
+      }
+      // fallback: se veio via params
+      if (params?.userId && !responsavelId) {
+        const parsed = Number(params.userId);
+        if (!isNaN(parsed)) setResponsavelId(parsed);
+      }
+    })();
+  }, [params, responsavelId]);
+
+  const handleGenerateCode = async () => {
+    setLoading(true);
+    try {
+      if (!responsavelId) {
+        Alert.alert('Erro', 'Não foi possível identificar o usuário responsável. Faça login novamente.');
+        return;
+      }
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      const token = authRaw ? (JSON.parse(authRaw).token as string | undefined) : undefined;
+      const res = await fetch(`${API_ENDPOINTS.LINK_GENERATE}?responsavelId=${responsavelId}`, {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        Alert.alert(
+          "Código Gerado! 🎉",
+          `Seu código de vinculação é:\n\n${data.code}\n\nValidade: ${data.minutesValid} minutos\n\nCompartilhe este código com seu filho para vincular a conta dele.`,
+          [
+            {
+              text: "Copiar Código",
+              onPress: () => {
+                // TODO: Copiar para área de transferência
+                console.log("Código:", data.code);
+              }
+            },
+            { text: "OK" }
+          ]
+        );
+      } else {
+        const err = await res.json().catch(() => ({}));
+        Alert.alert("Erro", err?.message || "Falha ao gerar código.");
+      }
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Erro", "Não foi possível conectar ao servidor.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -45,8 +108,16 @@ export default function LinkAccountScreen() {
       </Text>
 
       {/* Botão Gerar Código */}
-      <TouchableOpacity style={styles.sendButton} onPress={handleGenerateCode}>
-        <Text style={styles.sendButtonText}>Gerar código</Text>
+      <TouchableOpacity 
+        style={[styles.sendButton, loading && { opacity: 0.6 }]} 
+        onPress={handleGenerateCode}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.sendButtonText}>Gerar código</Text>
+        )}
       </TouchableOpacity>
 
       {/* Ondas decorativas */}

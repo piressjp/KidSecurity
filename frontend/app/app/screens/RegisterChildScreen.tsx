@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { API_ENDPOINTS } from '../../config/api';
 
 export default function RegisterChildScreen() {
   const router = useRouter();
@@ -13,9 +14,28 @@ export default function RegisterChildScreen() {
   const [showGender, setShowGender] = useState(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  function handleNext() {
-    if (!name || !birth || !gender || !password || !confirm) {
+  // Formata data automaticamente enquanto digita
+  const handleBirthChange = (text: string) => {
+    // Remove tudo que não for número
+    const cleaned = text.replace(/\D/g, '');
+    
+    // Aplica a máscara dd/mm/aaaa
+    let formatted = cleaned;
+    if (cleaned.length >= 2) {
+      formatted = cleaned.slice(0, 2) + '/' + cleaned.slice(2);
+    }
+    if (cleaned.length >= 4) {
+      formatted = cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4) + '/' + cleaned.slice(4, 8);
+    }
+    
+    setBirth(formatted);
+  };
+
+  async function handleNext() {
+    if (!name || !birth || !gender || !email || !password || !confirm) {
       Alert.alert('Atenção', 'Preencha todos os campos.');
       return;
     }
@@ -23,8 +43,73 @@ export default function RegisterChildScreen() {
       Alert.alert('Atenção', 'As senhas não coincidem.');
       return;
     }
-    // TODO: integrar com backend (cadastro do filho)
-    Alert.alert('Sucesso', 'Dados do filho(a) prontos para o próximo passo.');
+
+    // Validar formato da data
+    const dateRegex = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+    const match = birth.match(dateRegex);
+    if (!match) {
+      Alert.alert('Atenção', 'Data de nascimento inválida. Use o formato dd/mm/aaaa.');
+      return;
+    }
+
+    // Validar valores da data
+    const [, day, month, year] = match;
+    const dayNum = parseInt(day, 10);
+    const monthNum = parseInt(month, 10);
+    const yearNum = parseInt(year, 10);
+
+    if (monthNum < 1 || monthNum > 12) {
+      Alert.alert('Atenção', 'Mês inválido. Use valores entre 01 e 12.');
+      return;
+    }
+    if (dayNum < 1 || dayNum > 31) {
+      Alert.alert('Atenção', 'Dia inválido. Use valores entre 01 e 31.');
+      return;
+    }
+    if (yearNum < 1900 || yearNum > new Date().getFullYear()) {
+      Alert.alert('Atenção', 'Ano inválido.');
+      return;
+    }
+
+    // Converter para formato ISO (yyyy-mm-dd)
+    const isoDate = `${year}-${month}-${day}`;
+
+    setLoading(true);
+    try {
+      const res = await fetch(API_ENDPOINTS.REGISTER, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          Nome: name,
+          Email: email,
+          Senha: password,
+          AccountType: "filho",
+          DataNascimento: isoDate
+        }),
+      });
+
+      if (res.status === 201 || res.ok) {
+        const data = await res.json();
+        console.log("Child registered", data);
+        // Redirecionar para tela de vinculação com código
+        router.push({
+          pathname: "/screens/ChildLinkCodeScreen",
+          params: {
+            childId: data.id,
+            nome: name,
+            email: email
+          }
+        });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        Alert.alert("Erro", err?.message || "Falha ao cadastrar filho.");
+      }
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Erro", "Não foi possível conectar ao servidor.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -134,7 +219,8 @@ export default function RegisterChildScreen() {
               placeholderTextColor="#666"
               keyboardType="number-pad"
               value={birth}
-              onChangeText={setBirth}
+              onChangeText={handleBirthChange}
+              maxLength={10}
               style={{ flex: 1, paddingVertical: 6, color: '#000' }}
             />
           </View>
@@ -180,6 +266,27 @@ export default function RegisterChildScreen() {
             )}
           </View>
 
+          {/* Email */}
+          <TextInput
+            placeholder="Digite seu e-mail"
+            placeholderTextColor="#666"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+            style={{
+              width: '90%',
+              backgroundColor: '#fff',
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              borderRadius: 20,
+              marginBottom: 12,
+              fontSize: 14,
+              color: '#000',
+              elevation: 3,
+            }}
+          />
+
           {/* Senha */}
           <TextInput
             placeholder="Digite sua senha"
@@ -223,10 +330,11 @@ export default function RegisterChildScreen() {
           {/* Botão seguir */}
           <TouchableOpacity
             onPress={handleNext}
+            disabled={loading}
             style={{
               alignSelf: 'flex-end',
               marginRight: '5%',
-              backgroundColor: '#3ED0D0',
+              backgroundColor: loading ? '#97C1C2' : '#3ED0D0',
               paddingVertical: 12,
               paddingHorizontal: 20,
               borderRadius: 20,

@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import ProfileCard from "./ui/ProfileCard";
 
 type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
 
@@ -14,13 +13,14 @@ export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: Scr
 
   return (
     <View style={{ flex: 1, paddingBottom: 100 }}> {/* Adicionado padding bottom para o footer */}
-      {/* Perfil */}
-      <ProfileCard />
 
       {/* Gerenciamento de Tarefas */}
       <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Gerenciamento de Tarefas</Text>
       <View style={{ flexDirection: "row", justifyContent: "space-around", marginTop: 15 }}>
-        <View style={{ alignItems: "center" }}>
+        <TouchableOpacity 
+          style={{ alignItems: "center" }}
+          onPress={() => setActiveScreen("atividades")}
+        >
           <View style={{
             width: 65,
             height: 65,
@@ -38,7 +38,7 @@ export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: Scr
             <Ionicons name="clipboard-outline" size={32} color="#fff" />
           </View>
           <Text style={{ fontSize: 12 }}>Atividades</Text>
-        </View>
+        </TouchableOpacity>
 
         <View style={{ alignItems: "center" }}>
           <View style={{
@@ -61,23 +61,28 @@ export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: Scr
         </View>
 
         <View style={{ alignItems: "center" }}>
-          <View style={{
-            width: 65,
-            height: 65,
-            borderRadius: 32.5,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: "#ff9307ff",
-            marginBottom: 8,
-            elevation: 3,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.25,
-            shadowRadius: 3.84,
-          }}>
-            <Ionicons name="calendar-outline" size={32} color="#fff" />
-          </View>
-          <Text style={{ fontSize: 12 }}>Lembretes</Text>
+          <TouchableOpacity 
+            style={{ alignItems: "center" }}
+            onPress={() => setActiveScreen("lembretes")}
+          >
+            <View style={{
+              width: 65,
+              height: 65,
+              borderRadius: 32.5,
+              justifyContent: "center",
+              alignItems: "center",
+              backgroundColor: "#ff9307ff",
+              marginBottom: 8,
+              elevation: 3,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.25,
+              shadowRadius: 3.84,
+            }}>
+              <Ionicons name="calendar-outline" size={32} color="#fff" />
+            </View>
+            <Text style={{ fontSize: 12 }}>Lembretes</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -171,10 +176,3 @@ export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: Scr
     </View>
   );
 };
-
-const MenuButton = ({ title, icon, onPress }: { title: string; icon: string; onPress: () => void }) => (
-  <View style={{ alignItems: "center" }}>
-    <Ionicons name={icon as any} size={24} color="#004080" />
-    <Text onPress={onPress} style={{ color: "#004080", marginTop: 5, fontSize: 12 }}>{title}</Text>
-  </View>
-);

@@ -1,12 +1,60 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Image, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_ENDPOINTS } from '../../config/api';
 
 export default function AccessAccountScreen() {
   const router = useRouter();
-  // Lista de contas conectadas (substitua por dados reais quando integrar)
-  const accounts: { name: string; iconName: keyof typeof Ionicons.glyphMap; iconColor?: string }[] = [];
+  type Child = { id: number; nome: string; email: string };
+  const [children, setChildren] = useState<Child[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+        if (!authRaw) {
+          router.replace('/screens/LoginResponsavel');
+          return;
+        }
+        const auth = JSON.parse(authRaw) as { token?: string; userId: number; accountType?: string };
+        const storageKey = `@kidsecurity:children:${auth.userId}`;
+
+        // Primeiro: tenta carregar do cache para exibir algo rápido
+        const cached = await AsyncStorage.getItem(storageKey);
+        if (cached) {
+          try {
+            const parsed = JSON.parse(cached) as Child[];
+            setChildren(parsed);
+          } catch {}
+        }
+
+        // Depois: busca do backend para atualizar
+        const res = await fetch(API_ENDPOINTS.LINK_CHILDREN(auth.userId), {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}),
+          },
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          // data esperado: Array<{ id, nome, email }>
+          setChildren(data);
+          await AsyncStorage.setItem(storageKey, JSON.stringify(data));
+        } else {
+          const err = await res.json().catch(() => ({}));
+          console.warn('Falha ao buscar filhos:', err?.message || res.statusText);
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [router]);
   return (
     <View style={styles.container}>
       {/* Botão Voltar */}
@@ -29,12 +77,27 @@ export default function AccessAccountScreen() {
       <Text style={styles.subtitle}>Escolha uma conta:</Text>
       {/* Área central: lista de contas ou estado vazio */}
       <View style={styles.centerArea}>
-        {accounts.length === 0 ? (
+        {loading ? (
+          <ActivityIndicator color="#0D9488" />
+        ) : children.length === 0 ? (
           <Text style={styles.emptyText}>Nenhuma conta conectada</Text>
         ) : (
           <View style={styles.buttonList}>
-            {accounts.map((acc) => (
-              <AccountButton key={acc.name} name={acc.name} iconName={acc.iconName} iconColor={acc.iconColor} />
+            {children.map((c) => (
+              <AccountButton
+                key={c.id}
+                name={c.nome || c.email}
+                iconName="person-circle"
+                onPress={async () => {
+                  try {
+                    await AsyncStorage.setItem('@kidsecurity:selectedChild', JSON.stringify(c));
+                    router.push('/screens/HomeResponsavelScreen');
+                  } catch (e) {
+                    console.error(e);
+                    Alert.alert('Erro', 'Não foi possível selecionar a conta.');
+                  }
+                }}
+              />
             ))}
           </View>
         )}
@@ -48,9 +111,9 @@ export default function AccessAccountScreen() {
   );
 }
 
-function AccountButton({ name, iconName, iconColor }: { name: string; iconName: keyof typeof Ionicons.glyphMap; iconColor?: string }) {
+function AccountButton({ name, iconName, iconColor, onPress }: { name: string; iconName: keyof typeof Ionicons.glyphMap; iconColor?: string; onPress?: () => void }) {
   return (
-    <TouchableOpacity style={styles.accountButton}>
+    <TouchableOpacity style={styles.accountButton} onPress={onPress}>
       <Ionicons name={iconName} size={28} color={iconColor ?? '#0D9488'} style={{ marginRight: 12 }} />
       <Text style={styles.accountName}>{name}</Text>
     </TouchableOpacity>
