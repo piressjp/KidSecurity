@@ -30,7 +30,6 @@ export default function HomeResponsavelScreen() {
   const [selectedMinute, setSelectedMinute] = useState(0);
   const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
   const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
-  const [selectedChildName, setSelectedChildName] = useState<string | null>(null);
   const router = useRouter();
   const realtimeRef = useRef<any>(null);
   
@@ -153,25 +152,6 @@ export default function HomeResponsavelScreen() {
       }
     };
   }, []);
-
-  // Carregar o nome do filho selecionado
-  useEffect(() => {
-    const loadSelectedChild = async () => {
-      try {
-        const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
-        if (selectedChildRaw) {
-          const selectedChild = JSON.parse(selectedChildRaw);
-          setSelectedChildName(selectedChild.nome || selectedChild.email || 'Filho');
-        } else {
-          setSelectedChildName(null);
-        }
-      } catch (error) {
-        console.error('Erro ao carregar filho selecionado:', error);
-      }
-    };
-
-    loadSelectedChild();
-  }, [activeScreen]);
 
   const loadActivities = async () => {
     try {
@@ -1371,11 +1351,6 @@ case "atividades":
           <View style={{ backgroundColor: "#2ecc71", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
             <Text style={{ color: "#003366", fontSize: 10, fontWeight: "600" }}>CONTA RESPONSÁVEL</Text>
           </View>
-          {selectedChildName && (
-            <View style={{ backgroundColor: "#1e90ff", paddingHorizontal: 10, paddingVertical: 2, borderRadius: 8, marginTop: 4 }}>
-              <Text style={{ color: "#fff", fontSize: 9, fontWeight: "600" }}>👤 {selectedChildName}</Text>
-            </View>
-          )}
         </View>
 
         {/* right icons (kept as-is) */}
