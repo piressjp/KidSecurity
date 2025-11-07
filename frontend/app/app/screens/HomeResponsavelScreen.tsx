@@ -30,6 +30,7 @@ export default function HomeResponsavelScreen() {
   const [selectedMinute, setSelectedMinute] = useState(0);
   const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
   const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
+  const [selectedChildName, setSelectedChildName] = useState<string | null>(null);
   const router = useRouter();
   const realtimeRef = useRef<any>(null);
   
@@ -152,6 +153,25 @@ export default function HomeResponsavelScreen() {
       }
     };
   }, []);
+
+  // Carregar o nome do filho selecionado
+  useEffect(() => {
+    const loadSelectedChild = async () => {
+      try {
+        const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
+        if (selectedChildRaw) {
+          const selectedChild = JSON.parse(selectedChildRaw);
+          setSelectedChildName(selectedChild.nome || selectedChild.email || 'Filho');
+        } else {
+          setSelectedChildName(null);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar filho selecionado:', error);
+      }
+    };
+
+    loadSelectedChild();
+  }, [activeScreen]);
 
   const loadActivities = async () => {
     try {
@@ -296,8 +316,13 @@ export default function HomeResponsavelScreen() {
       const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
       const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
       
-      if (!selectedChildRaw || !authRaw) {
+      if (!authRaw) {
         Alert.alert("Erro", "Dados de autenticação não encontrados.");
+        return;
+      }
+
+      if (!selectedChildRaw) {
+        Alert.alert("Atenção", "Você precisa selecionar um filho primeiro!\n\nVá em 'Acessar conta' e escolha qual filho vai receber esta atividade.");
         return;
       }
 
@@ -345,12 +370,30 @@ export default function HomeResponsavelScreen() {
       try {
         const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
         const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
-        if (!selectedChildRaw || !authRaw) {
+        
+        if (!authRaw) {
           Alert.alert("Erro", "Dados de autenticação não encontrados.");
           return;
         }
+
+        if (!selectedChildRaw) {
+          Alert.alert("Atenção", "Você precisa selecionar um filho primeiro!\n\nVá em 'Acessar conta' e escolha qual filho vai receber este lembrete.");
+          return;
+        }
+        
         const selectedChild = JSON.parse(selectedChildRaw);
         const auth = JSON.parse(authRaw);
+
+        // Criar a data do lembrete combinando data, hora e minuto selecionados
+        let dataLembrete = null;
+        if (showCalendar) {
+          const dataCompleta = new Date(selectedDate);
+          dataCompleta.setHours(selectedHour);
+          dataCompleta.setMinutes(selectedMinute);
+          dataCompleta.setSeconds(0);
+          dataCompleta.setMilliseconds(0);
+          dataLembrete = dataCompleta.toISOString();
+        }
 
         const body: any = {
           titulo: newReminderTitle.trim(),
@@ -358,6 +401,13 @@ export default function HomeResponsavelScreen() {
           filhoId: selectedChild.id,
           responsavelId: auth.userId,
         };
+
+        // Adicionar dataLembrete apenas se foi definida
+        if (dataLembrete) {
+          body.dataLembrete = dataLembrete;
+        }
+
+        console.log('Criando lembrete:', body);
 
         const response = await fetch(API_ENDPOINTS.LEMBRETES, {
           method: 'POST',
@@ -373,8 +423,12 @@ export default function HomeResponsavelScreen() {
         setReminders(prev => [novo, ...prev]);
         setNewReminderTitle("");
         setReminderDescription("");
+        setSelectedDate(new Date());
+        setSelectedHour(0);
+        setSelectedMinute(0);
         setShowCalendar(false);
         setIsReminderModalVisible(false);
+        Alert.alert("Sucesso", "Lembrete criado com sucesso!");
       } catch (e) {
         console.error('Erro ao criar lembrete:', e);
         Alert.alert('Erro', 'Não foi possível criar o lembrete.');
@@ -476,6 +530,82 @@ export default function HomeResponsavelScreen() {
       </View>
     </View>
   );
+
+  const handleDeleteAtividade = async (atividadeId: number) => {
+    Alert.alert(
+      "Confirmar exclusão",
+      "Tem certeza que deseja excluir esta atividade?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+              if (!authRaw) return;
+              const auth = JSON.parse(authRaw);
+
+              const response = await fetch(API_ENDPOINTS.DELETAR_ATIVIDADE(atividadeId), {
+                method: 'DELETE',
+                headers: {
+                  'Authorization': `Bearer ${auth.token}`,
+                },
+              });
+
+              if (response.ok) {
+                setActivities(prev => prev.filter(a => a.id !== atividadeId));
+                Alert.alert("Sucesso", "Atividade excluída!");
+              } else {
+                throw new Error('Falha ao excluir');
+              }
+            } catch (error) {
+              console.error('Erro ao excluir atividade:', error);
+              Alert.alert("Erro", "Não foi possível excluir a atividade.");
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleDeleteLembrete = async (lembreteId: number) => {
+    Alert.alert(
+      "Confirmar exclusão",
+      "Tem certeza que deseja excluir este lembrete?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Excluir",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+              if (!authRaw) return;
+              const auth = JSON.parse(authRaw);
+
+              const response = await fetch(API_ENDPOINTS.DELETAR_LEMBRETE(lembreteId), {
+                method: 'DELETE',
+                headers: {
+                  'Authorization': `Bearer ${auth.token}`,
+                },
+              });
+
+              if (response.ok) {
+                setReminders(prev => prev.filter(l => l.id !== lembreteId));
+                Alert.alert("Sucesso", "Lembrete excluído!");
+              } else {
+                throw new Error('Falha ao excluir');
+              }
+            } catch (error) {
+              console.error('Erro ao excluir lembrete:', error);
+              Alert.alert("Erro", "Não foi possível excluir o lembrete.");
+            }
+          }
+        }
+      ]
+    );
+  };
 
   const renderTaskManagement = () => (
     <View>
@@ -713,9 +843,14 @@ case "atividades":
             justifyContent: "space-between"
           }}>
             <Text style={{ color: "#fff", fontSize: 16, flex: 1 }}>{item.titulo}</Text>
-            {item.concluida && (
-              <Ionicons name="checkmark-circle" size={24} color="#2ecc71" />
-            )}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              {item.concluida && (
+                <Ionicons name="checkmark-circle" size={24} color="#2ecc71" />
+              )}
+              <TouchableOpacity onPress={() => handleDeleteAtividade(item.id)}>
+                <Ionicons name="trash-outline" size={24} color="#e74c3c" />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
         ListEmptyComponent={
@@ -849,16 +984,93 @@ case "atividades":
                 paddingBottom: 100,
                 flexGrow: 1
               }}
-              renderItem={({ item }) => (
-                <View style={{
-                  backgroundColor: "#0b2d4d",
-                  padding: 15,
-                  borderRadius: 10,
-                  marginBottom: 10
-                }}>
-                  <Text style={{ color: "#fff", fontSize: 16 }}>{item.titulo}</Text>
-                </View>
-              )}
+              renderItem={({ item }) => {
+                const dataLembrete = item.dataLembrete ? new Date(item.dataLembrete) : null;
+                const diaFormatado = dataLembrete 
+                  ? dataLembrete.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                  : null;
+                const horaFormatada = dataLembrete 
+                  ? dataLembrete.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                  : null;
+
+                return (
+                  <View style={{
+                    backgroundColor: "#0b2d4d",
+                    padding: 15,
+                    borderRadius: 10,
+                    marginBottom: 10
+                  }}>
+                    <View style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      marginBottom: 8
+                    }}>
+                      <Text style={{ 
+                        color: "#fff", 
+                        fontSize: 18,
+                        fontWeight: "600",
+                        flex: 1
+                      }}>
+                        {item.titulo}
+                      </Text>
+                      <TouchableOpacity onPress={() => handleDeleteLembrete(item.id)}>
+                        <Ionicons name="trash-outline" size={24} color="#e74c3c" />
+                      </TouchableOpacity>
+                    </View>
+                    {item.descricao && (
+                      <Text style={{ 
+                        color: "#ddd", 
+                        fontSize: 14,
+                        marginBottom: 8
+                      }}>
+                        {item.descricao}
+                      </Text>
+                    )}
+                    {(diaFormatado || horaFormatada) && (
+                      <View style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        marginTop: 8
+                      }}>
+                        {diaFormatado && (
+                          <View style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            backgroundColor: "#1e3a5f",
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            marginRight: 10,
+                            marginBottom: 5
+                          }}>
+                            <Ionicons name="calendar-outline" size={16} color="#2ecc71" />
+                            <Text style={{ color: "#fff", fontSize: 12, marginLeft: 5 }}>
+                              {diaFormatado}
+                            </Text>
+                          </View>
+                        )}
+                        {horaFormatada && (
+                          <View style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            backgroundColor: "#1e3a5f",
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 8,
+                            marginBottom: 5
+                          }}>
+                            <Ionicons name="time-outline" size={16} color="#2ecc71" />
+                            <Text style={{ color: "#fff", fontSize: 12, marginLeft: 5 }}>
+                              {horaFormatada}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              }}
               ListEmptyComponent={
                 <View style={{ flex: 1, justifyContent: "center", alignItems: "center", minHeight: 300 }}>
                   <Text style={{ 
@@ -1159,6 +1371,11 @@ case "atividades":
           <View style={{ backgroundColor: "#2ecc71", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
             <Text style={{ color: "#003366", fontSize: 10, fontWeight: "600" }}>CONTA RESPONSÁVEL</Text>
           </View>
+          {selectedChildName && (
+            <View style={{ backgroundColor: "#1e90ff", paddingHorizontal: 10, paddingVertical: 2, borderRadius: 8, marginTop: 4 }}>
+              <Text style={{ color: "#fff", fontSize: 9, fontWeight: "600" }}>👤 {selectedChildName}</Text>
+            </View>
+          )}
         </View>
 
         {/* right icons (kept as-is) */}

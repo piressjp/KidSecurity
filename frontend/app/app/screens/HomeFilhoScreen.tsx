@@ -394,32 +394,83 @@ export default function HomeFilhoScreen() {
                 <FlatList
                   data={reminders}
                   keyExtractor={(item) => item.id.toString()}
-                  renderItem={({ item }) => (
-                    <View style={{
-                      backgroundColor: "#0b2d4d",
-                      padding: 15,
-                      borderRadius: 10,
-                      marginBottom: 10
-                    }}>
-                      <Text style={{ 
-                        color: "#fff", 
-                        fontSize: 18,
-                        fontWeight: "600",
-                        marginBottom: 5
+                  renderItem={({ item }) => {
+                    const dataLembrete = item.dataLembrete ? new Date(item.dataLembrete) : null;
+                    const diaFormatado = dataLembrete 
+                      ? dataLembrete.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                      : null;
+                    const horaFormatada = dataLembrete 
+                      ? dataLembrete.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                      : null;
+
+                    return (
+                      <View style={{
+                        backgroundColor: "#0b2d4d",
+                        padding: 15,
+                        borderRadius: 10,
+                        marginBottom: 10
                       }}>
-                        {item.titulo}
-                      </Text>
-                      {item.descricao && (
                         <Text style={{ 
-                          color: "#ddd", 
-                          fontSize: 14,
-                          marginTop: 5
+                          color: "#fff", 
+                          fontSize: 18,
+                          fontWeight: "600",
+                          marginBottom: 8
                         }}>
-                          {item.descricao}
+                          {item.titulo}
                         </Text>
-                      )}
-                    </View>
-                  )}
+                        {item.descricao && (
+                          <Text style={{ 
+                            color: "#ddd", 
+                            fontSize: 14,
+                            marginBottom: 8
+                          }}>
+                            {item.descricao}
+                          </Text>
+                        )}
+                        {(diaFormatado || horaFormatada) && (
+                          <View style={{
+                            flexDirection: "row",
+                            flexWrap: "wrap",
+                            marginTop: 8
+                          }}>
+                            {diaFormatado && (
+                              <View style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                backgroundColor: "#1e3a5f",
+                                paddingHorizontal: 10,
+                                paddingVertical: 5,
+                                borderRadius: 8,
+                                marginRight: 10,
+                                marginBottom: 5
+                              }}>
+                                <Ionicons name="calendar-outline" size={16} color="#2ecc71" />
+                                <Text style={{ color: "#fff", fontSize: 12, marginLeft: 5 }}>
+                                  {diaFormatado}
+                                </Text>
+                              </View>
+                            )}
+                            {horaFormatada && (
+                              <View style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                backgroundColor: "#1e3a5f",
+                                paddingHorizontal: 10,
+                                paddingVertical: 5,
+                                borderRadius: 8,
+                                marginBottom: 5
+                              }}>
+                                <Ionicons name="time-outline" size={16} color="#2ecc71" />
+                                <Text style={{ color: "#fff", fontSize: 12, marginLeft: 5 }}>
+                                  {horaFormatada}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  }}
                   nestedScrollEnabled={true}
                 />
               ) : (
