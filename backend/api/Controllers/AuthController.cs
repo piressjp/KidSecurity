@@ -30,7 +30,12 @@ namespace api.Controllers
             if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Senha))
                 return BadRequest(new { message = "Email e senha são obrigatórios." });
 
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+            // Buscar apenas campos necessários para evitar SELECT de colunas ausentes
+            var user = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Email == request.Email)
+                .Select(u => new { u.Id, u.Email, u.Nome, u.Senha, u.AccountType })
+                .FirstOrDefaultAsync();
             
             if (user == null)
                 return Unauthorized(new { message = "Email ou senha inválidos." });
@@ -63,8 +68,9 @@ namespace api.Controllers
             if (string.IsNullOrWhiteSpace(request.Nome))
                 return BadRequest(new { message = "Nome é obrigatório." });
 
-            var existing = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
-            if (existing != null)
+            // Verificar existência sem carregar entidade completa
+            var existing = await _context.Users.AsNoTracking().AnyAsync(u => u.Email == request.Email);
+            if (existing)
                 return Conflict(new { message = "Email já cadastrado." });
 
             // Hash da senha com BCrypt

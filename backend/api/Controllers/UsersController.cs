@@ -4,6 +4,7 @@ using api.Data;
 using api.Models;
 using Microsoft.AspNetCore.Authorization;
 using api.Services;
+using BCrypt.Net;
 
 namespace api.Controllers
 {
@@ -27,23 +28,29 @@ namespace api.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<object>> GetUser(int id)
         {
-            var user = await _context.Users.FindAsync(id);
+            // Buscar apenas campos necessários para evitar erro de colunas ausentes
+            var user = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == id)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.Nome,
+                    u.Email,
+                    u.AccountType,
+                    u.DataNascimento,
+                    u.FotoPerfilUrl,
+                    u.TempoUsoHoje,
+                    u.BateriaNivel,
+                    u.UltimaAtualizacao,
+                    u.PushToken
+                })
+                .FirstOrDefaultAsync();
+
             if (user == null)
                 return NotFound(new { message = "Usuário não encontrado." });
 
-            return Ok(new
-            {
-                user.Id,
-                user.Nome,
-                user.Email,
-                user.AccountType,
-                user.DataNascimento,
-                user.FotoPerfilUrl,
-                user.TempoUsoHoje,
-                user.BateriaNivel,
-                user.UltimaAtualizacao,
-                user.PushToken
-            });
+            return Ok(user);
         }
 
         // POST: api/users/{id}/push-token
@@ -159,6 +166,94 @@ namespace api.Controllers
 
             return Ok(new { message = "Upload realizado.", fotoPerfilUrl = user.FotoPerfilUrl });
         }
+
+        // PUT: api/users/{id}
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserRequest request)
+        {
+            // Evita SELECT * (colunas possivelmente ausentes) — consulta mínima para existência
+            var exists = await _context.Users.AsNoTracking().AnyAsync(u => u.Id == id);
+            if (!exists)
+                return NotFound(new { message = "Usuário não encontrado." });
+
+            // Validar email em uso (consulta booleana, sem materializar entidade inteira)
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                var emailEmUso = await _context.Users.AsNoTracking()
+                    .AnyAsync(u => u.Email == request.Email && u.Id != id);
+                if (emailEmUso)
+                    return BadRequest(new { message = "Este email já está em uso." });
+            }
+
+            // Atualização parcial via entidade anexada
+            var toUpdate = new User { Id = id };
+            _context.Users.Attach(toUpdate);
+            var anyChange = false;
+
+            if (!string.IsNullOrWhiteSpace(request.Nome))
+            {
+                toUpdate.Nome = request.Nome;
+                _context.Entry(toUpdate).Property(u => u.Nome).IsModified = true;
+                anyChange = true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                toUpdate.Email = request.Email;
+                _context.Entry(toUpdate).Property(u => u.Email).IsModified = true;
+                anyChange = true;
+            }
+
+            if (!anyChange)
+                return BadRequest(new { message = "Nenhuma alteração informada." });
+
+            await _context.SaveChangesAsync();
+            return Ok(new { message = "Dados atualizados com sucesso." });
+        }
+
+        // PUT: api/users/{id}/change-password
+        [HttpPut("{id}/change-password")]
+        public async Task<IActionResult> ChangePassword(int id, [FromBody] ChangePasswordRequest request)
+        {
+            // Buscar somente os campos necessários para evitar SELECT de colunas inexistentes no banco (compatibilidade)
+            var userBasic = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == id)
+                .Select(u => new { u.Id, u.Senha })
+                .SingleOrDefaultAsync();
+
+            if (userBasic == null)
+                return NotFound(new { message = "Usuário não encontrado." });
+
+            // Verificar senha atual
+            if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, userBasic.Senha))
+                return BadRequest(new { message = "Senha atual incorreta." });
+
+            // Validar nova senha
+            if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
+                return BadRequest(new { message = "A nova senha deve ter pelo menos 6 caracteres." });
+
+            // Atualizar senha sem carregar a entidade completa
+            var newHashed = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+            var toUpdate = new User { Id = id, Senha = newHashed };
+            _context.Users.Attach(toUpdate);
+            _context.Entry(toUpdate).Property(u => u.Senha).IsModified = true;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Senha alterada com sucesso." });
+        }
+    }
+
+    public class UpdateUserRequest
+    {
+        public string? Nome { get; set; }
+        public string? Email { get; set; }
+    }
+
+    public class ChangePasswordRequest
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewPassword { get; set; } = string.Empty;
     }
 
     public class DeviceStatusRequest

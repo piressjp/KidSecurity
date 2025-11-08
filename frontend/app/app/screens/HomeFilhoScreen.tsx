@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions, FlatList } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions, FlatList, TextInput } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -20,6 +20,18 @@ export default function HomeFilhoScreen() {
   const [isSOSConfirmVisible, setIsSOSConfirmVisible] = useState(false);
   const [activities, setActivities] = useState<{ id: number; titulo: string; concluida: boolean }[]>([]);
   const [reminders, setReminders] = useState<{ id: number; titulo: string; descricao?: string | null; dataLembrete?: string | null }[]>([]);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [userName, setUserName] = useState<string>("Usuário");
+  const [userEmail, setUserEmail] = useState<string>("");
+  const [userIdade, setUserIdade] = useState<number | null>(null);
+  const [userGenero, setUserGenero] = useState<string>("");
+  const [isPersonalDataModalVisible, setIsPersonalDataModalVisible] = useState(false);
+  const [isSecurityModalVisible, setIsSecurityModalVisible] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const drawerAnimation = useRef(new Animated.Value(-300)).current;
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const realtimeRef = useRef<any>(null);
@@ -28,6 +40,38 @@ export default function HomeFilhoScreen() {
   useEffect(() => {
     DeviceMonitoringService.startMonitoring();
     return () => DeviceMonitoringService.stopMonitoring();
+  }, []);
+
+  // Carregar dados do usuário
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+        if (!authRaw) return;
+        const auth = JSON.parse(authRaw) as { userId: number; token?: string; nome?: string; email?: string };
+        
+        setUserName(auth.nome || auth.email || "Usuário");
+        setUserEmail(auth.email || "");
+
+        // Buscar dados completos do usuário da API
+        const response = await fetch(API_ENDPOINTS.USER_BY_ID(auth.userId), {
+          headers: {
+            'Authorization': `Bearer ${auth.token}`,
+          },
+        });
+
+        if (response.ok) {
+          const userData = await response.json();
+          setUserName(userData.nome || userData.email || "Usuário");
+          setUserEmail(userData.email || "");
+          setUserIdade(userData.idade || null);
+          setUserGenero(userData.genero || "");
+        }
+      } catch (error) {
+        console.error('Erro ao carregar dados do usuário:', error);
+      }
+    };
+    loadUserData();
   }, []);
 
   // Carregar atividades quando entrar na tela de atividades
@@ -197,6 +241,131 @@ export default function HomeFilhoScreen() {
         }
       ]
     );
+  };
+
+  const toggleDrawer = () => {
+    const toValue = isDrawerOpen ? -300 : 0;
+    setIsDrawerOpen(!isDrawerOpen);
+    
+    Animated.timing(drawerAnimation, {
+      toValue,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handleUpdateEmail = async () => {
+    if (!newEmail.trim()) {
+      Alert.alert("Erro", "Por favor, insira um novo email.");
+      return;
+    }
+
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw);
+
+      const response = await fetch(`${API_ENDPOINTS.USERS}/${auth.userId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${auth.token}`,
+        },
+        body: JSON.stringify({ email: newEmail }),
+      });
+
+      if (response.ok) {
+        Alert.alert("Sucesso", "Email atualizado com sucesso!");
+        setUserEmail(newEmail);
+        setNewEmail("");
+        auth.email = newEmail;
+        await AsyncStorage.setItem('@kidsecurity:auth', JSON.stringify(auth));
+      } else {
+        let errorMessage = "Não foi possível atualizar o email.";
+        try {
+          const contentType = response.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const data = await response.json();
+            if (data?.message) errorMessage = data.message;
+            else if (typeof data === 'string' && data) errorMessage = data;
+          } else {
+            const text = await response.text();
+            if (text) errorMessage = text;
+          }
+        } catch {
+          // ignore parse errors
+        }
+        console.error('Update email error (child)', response.status, errorMessage);
+        Alert.alert("Erro", errorMessage);
+      }
+    } catch (error) {
+      Alert.alert("Erro", "Ocorreu um erro ao atualizar o email.");
+      console.error(error);
+    }
+  };
+
+  const handleUpdatePassword = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert("Erro", "Por favor, preencha todos os campos.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Erro", "A nova senha e a confirmação não coincidem.");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      Alert.alert("Erro", "A nova senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw);
+
+      const response = await fetch(`${API_ENDPOINTS.USERS}/${auth.userId}/change-password`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${auth.token}`,
+        },
+        body: JSON.stringify({ 
+          currentPassword, 
+          newPassword 
+        }),
+      });
+
+      if (response.ok) {
+        Alert.alert("Sucesso", "Senha alterada com sucesso!");
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      } else {
+        let errorMessage = "Não foi possível alterar a senha.";
+        try {
+          const contentType = response.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const data = await response.json();
+            if (data?.message) errorMessage = data.message;
+            else if (typeof data === 'string' && data) errorMessage = data;
+          } else {
+            const text = await response.text();
+            if (text) errorMessage = text;
+          }
+        } catch {
+          // ignore parse errors and use default message
+        }
+        console.error('Change password error (child)', response.status, errorMessage);
+        Alert.alert("Erro", errorMessage);
+      }
+    } catch (error) {
+      Alert.alert("Erro", "Ocorreu um erro ao alterar a senha.");
+      console.error(error);
+    }
   };
 
   const handleInfo = () => {
@@ -511,8 +680,7 @@ export default function HomeFilhoScreen() {
           {/* Header */}
           <View style={{ backgroundColor: "#003366", flexDirection: "row", justifyContent: "space-between", padding: 15, alignItems: "center", position: "relative" }}>
             {/* left button */}
-            <TouchableOpacity onPress={() => handleScreenChange("home")}
-            >
+            <TouchableOpacity onPress={toggleDrawer}>
               <Ionicons name="list-circle-outline" size={38} color="#fff" />
             </TouchableOpacity>
     
@@ -746,6 +914,416 @@ export default function HomeFilhoScreen() {
           <Ionicons name="notifications" size={34} color="#fff" />
         </View>
       </Animated.View>
+
+      {/* Drawer Lateral */}
+      {isDrawerOpen && (
+        <TouchableOpacity 
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            zIndex: 999
+          }}
+          activeOpacity={1}
+          onPress={toggleDrawer}
+        >
+          <Animated.View 
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 300,
+              backgroundColor: '#1e3a5f',
+              transform: [{ translateX: drawerAnimation }],
+              shadowColor: "#000",
+              shadowOffset: { width: 2, height: 0 },
+              shadowOpacity: 0.25,
+              shadowRadius: 3.84,
+              elevation: 5,
+            }}
+            onStartShouldSetResponder={() => true}
+          >
+            {/* Header do Drawer */}
+            <View style={{
+              backgroundColor: '#003366',
+              padding: 20,
+              paddingTop: 50,
+              borderBottomWidth: 1,
+              borderBottomColor: 'rgba(255,255,255,0.1)'
+            }}>
+              <Text style={{ 
+                color: '#fff', 
+                fontSize: 18, 
+                fontWeight: 'bold',
+                marginBottom: 5 
+              }}>
+                {userName}
+              </Text>
+              <View style={{
+                backgroundColor: '#2ecc71',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 12,
+                alignSelf: 'flex-start',
+                marginTop: 5
+              }}>
+                <Text style={{ 
+                  color: '#003366', 
+                  fontSize: 10, 
+                  fontWeight: '600' 
+                }}>
+                  Conta Filho
+                </Text>
+              </View>
+            </View>
+
+            {/* Menu Items */}
+            <ScrollView style={{ flex: 1 }}>
+              <TouchableOpacity 
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 20,
+                  borderBottomWidth: 1,
+                  borderBottomColor: 'rgba(255,255,255,0.1)'
+                }}
+                onPress={() => {
+                  toggleDrawer();
+                  setIsPersonalDataModalVisible(true);
+                }}
+              >
+                <Ionicons name="person-outline" size={24} color="#fff" />
+                <Text style={{ 
+                  color: '#fff', 
+                  fontSize: 16, 
+                  marginLeft: 15,
+                  flex: 1
+                }}>
+                  Dados pessoais
+                </Text>
+                <Ionicons name="chevron-forward" size={20} color="#fff" />
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 20,
+                  borderBottomWidth: 1,
+                  borderBottomColor: 'rgba(255,255,255,0.1)'
+                }}
+                onPress={() => {
+                  toggleDrawer();
+                  setIsSecurityModalVisible(true);
+                }}
+              >
+                <Ionicons name="lock-closed-outline" size={24} color="#fff" />
+                <Text style={{ 
+                  color: '#fff', 
+                  fontSize: 16, 
+                  marginLeft: 15,
+                  flex: 1
+                }}>
+                  Privacidade e segurança
+                </Text>
+                <Ionicons name="chevron-forward" size={20} color="#fff" />
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 20,
+                  borderBottomWidth: 1,
+                  borderBottomColor: 'rgba(255,255,255,0.1)'
+                }}
+                onPress={() => {
+                  toggleDrawer();
+                  setIsFAQModalVisible(true);
+                }}
+              >
+                <Ionicons name="help-circle-outline" size={24} color="#fff" />
+                <Text style={{ 
+                  color: '#fff', 
+                  fontSize: 16, 
+                  marginLeft: 15,
+                  flex: 1
+                }}>
+                  Central de ajuda
+                </Text>
+                <Ionicons name="chevron-forward" size={20} color="#fff" />
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 20,
+                  borderBottomWidth: 1,
+                  borderBottomColor: 'rgba(255,255,255,0.1)'
+                }}
+                onPress={() => {
+                  toggleDrawer();
+                  handleLogout();
+                }}
+              >
+                <Ionicons name="log-out-outline" size={24} color="#ff4444" />
+                <Text style={{ 
+                  color: '#ff4444', 
+                  fontSize: 16, 
+                  marginLeft: 15,
+                  flex: 1
+                }}>
+                  Sair do Aplicativo
+                </Text>
+                <Ionicons name="chevron-forward" size={20} color="#ff4444" />
+              </TouchableOpacity>
+            </ScrollView>
+          </Animated.View>
+        </TouchableOpacity>
+      )}
+
+      {/* Modal Dados Pessoais */}
+      <Modal
+        visible={isPersonalDataModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsPersonalDataModalVisible(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <View style={{
+            backgroundColor: '#fff',
+            borderRadius: 20,
+            width: '90%',
+            maxHeight: '80%',
+            padding: 20
+          }}>
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 20
+            }}>
+              <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#003366' }}>
+                Dados Pessoais
+              </Text>
+              <TouchableOpacity onPress={() => setIsPersonalDataModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color="#003366" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView>
+              <View style={{ marginBottom: 20 }}>
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Nome:</Text>
+                <View style={{
+                  backgroundColor: '#f5f5f5',
+                  padding: 15,
+                  borderRadius: 10
+                }}>
+                  <Text style={{ fontSize: 16, color: '#003366' }}>{userName}</Text>
+                </View>
+              </View>
+
+              <View style={{ marginBottom: 20 }}>
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Email:</Text>
+                <View style={{
+                  backgroundColor: '#f5f5f5',
+                  padding: 15,
+                  borderRadius: 10
+                }}>
+                  <Text style={{ fontSize: 16, color: '#003366' }}>{userEmail}</Text>
+                </View>
+              </View>
+
+              <View style={{ marginBottom: 20 }}>
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Idade:</Text>
+                <View style={{
+                  backgroundColor: '#f5f5f5',
+                  padding: 15,
+                  borderRadius: 10
+                }}>
+                  <Text style={{ fontSize: 16, color: '#003366' }}>{userIdade || 'Não informada'}</Text>
+                </View>
+              </View>
+
+              <View style={{ marginBottom: 20 }}>
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Gênero:</Text>
+                <View style={{
+                  backgroundColor: '#f5f5f5',
+                  padding: 15,
+                  borderRadius: 10
+                }}>
+                  <Text style={{ fontSize: 16, color: '#003366' }}>{userGenero || 'Não informado'}</Text>
+                </View>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Privacidade e Segurança */}
+      <Modal
+        visible={isSecurityModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setIsSecurityModalVisible(false)}
+      >
+        <View style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          justifyContent: 'center',
+          alignItems: 'center'
+        }}>
+          <View style={{
+            backgroundColor: '#fff',
+            borderRadius: 20,
+            width: '90%',
+            maxHeight: '80%',
+            padding: 20
+          }}>
+            <View style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 20
+            }}>
+              <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#003366' }}>
+                Privacidade e Segurança
+              </Text>
+              <TouchableOpacity onPress={() => setIsSecurityModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color="#003366" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView>
+              {/* Seção Alterar Email */}
+              <View style={{ marginBottom: 30 }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#003366', marginBottom: 15 }}>
+                  Alterar Email
+                </Text>
+                
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Email Atual:</Text>
+                <View style={{
+                  backgroundColor: '#f5f5f5',
+                  padding: 15,
+                  borderRadius: 10,
+                  marginBottom: 15
+                }}>
+                  <Text style={{ fontSize: 16, color: '#003366' }}>{userEmail}</Text>
+                </View>
+
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Novo Email:</Text>
+                <TextInput
+                  style={{
+                    backgroundColor: '#f5f5f5',
+                    padding: 15,
+                    borderRadius: 10,
+                    fontSize: 16,
+                    marginBottom: 15
+                  }}
+                  placeholder="Digite o novo email"
+                  value={newEmail}
+                  onChangeText={setNewEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: '#003366',
+                    padding: 15,
+                    borderRadius: 10,
+                    alignItems: 'center'
+                  }}
+                  onPress={handleUpdateEmail}
+                >
+                  <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>
+                    Atualizar Email
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Divisor */}
+              <View style={{ height: 1, backgroundColor: '#e0e0e0', marginVertical: 20 }} />
+
+              {/* Seção Alterar Senha */}
+              <View>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#003366', marginBottom: 15 }}>
+                  Alterar Senha
+                </Text>
+
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Senha Atual:</Text>
+                <TextInput
+                  style={{
+                    backgroundColor: '#f5f5f5',
+                    padding: 15,
+                    borderRadius: 10,
+                    fontSize: 16,
+                    marginBottom: 15
+                  }}
+                  placeholder="Digite a senha atual"
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  secureTextEntry
+                />
+
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Nova Senha:</Text>
+                <TextInput
+                  style={{
+                    backgroundColor: '#f5f5f5',
+                    padding: 15,
+                    borderRadius: 10,
+                    fontSize: 16,
+                    marginBottom: 15
+                  }}
+                  placeholder="Digite a nova senha"
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry
+                />
+
+                <Text style={{ fontSize: 14, color: '#666', marginBottom: 5 }}>Confirmar Nova Senha:</Text>
+                <TextInput
+                  style={{
+                    backgroundColor: '#f5f5f5',
+                    padding: 15,
+                    borderRadius: 10,
+                    fontSize: 16,
+                    marginBottom: 15
+                  }}
+                  placeholder="Confirme a nova senha"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry
+                />
+
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: '#003366',
+                    padding: 15,
+                    borderRadius: 10,
+                    alignItems: 'center'
+                  }}
+                  onPress={handleUpdatePassword}
+                >
+                  <Text style={{ color: '#fff', fontSize: 16, fontWeight: 'bold' }}>
+                    Alterar Senha
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
