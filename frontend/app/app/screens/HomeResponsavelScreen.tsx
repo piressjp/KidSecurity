@@ -6,7 +6,7 @@ import { useNavigation } from "@react-navigation/native";
 import ProfileCard from "../../components/Home/ui/ProfileCard";
 import { ResponsavelScreenType, FilhoScreenType } from "../types/screens";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_ENDPOINTS } from "../../config/api";
+import { API_ENDPOINTS } from "../config/api";
 import { initRealtime } from "../config/realtime";
 import ChatPanel from "../components/Chat/ChatPanel";
 import HeaderBar from "../components/Layout/HeaderBar";
@@ -14,12 +14,14 @@ import FooterNav from "../components/Layout/FooterNav";
 // Chat endpoints will be accessed through API_ENDPOINTS alias already imported as API_ENDPOINTS
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Using the shared HomeContent component (frontend/app/components/Home/HomeContent)
 // which exposes a fixed set of menu buttons. We pass only setActiveScreen to it.
 
 export default function HomeResponsavelScreen() {
   const [activeScreen, setActiveScreen] = useState<ResponsavelScreenType>("home");
+  const insets = useSafeAreaInsets();
   const [messageText, setMessageText] = useState<string>("");
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [newActivityTitle, setNewActivityTitle] = useState("");
@@ -889,25 +891,7 @@ export default function HomeResponsavelScreen() {
           <Text style={{ fontSize: 12 }}>Atividades</Text>
         </TouchableOpacity>
 
-        <View style={{ alignItems: "center" }}>
-          <View style={{
-            width: 65,
-            height: 65,
-            borderRadius: 32.5,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: "#0084ffff",
-            marginBottom: 8,
-            elevation: 3,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.25,
-            shadowRadius: 3.84,
-          }}>
-            <Ionicons name="bar-chart-outline" size={32} color="#fff" />
-          </View>
-          <Text style={{ fontSize: 12 }}>Relatório</Text>
-        </View>
+        {/* Botão de Relatório removido temporariamente (feature postergada) */}
 
         <TouchableOpacity 
           style={{ alignItems: "center" }}
@@ -944,6 +928,7 @@ export default function HomeResponsavelScreen() {
       loading={loadingChat}
       scrollRef={chatScrollRef}
       determineIsMine={(m) => (selectedChild ? m.remetenteId !== selectedChild.id : true)}
+      maxHeight={220}
     />
   );
 
@@ -987,17 +972,13 @@ export default function HomeResponsavelScreen() {
   const renderScreen = () => {
     if (activeScreen === "home") {
       return (
-        <ScrollView 
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingBottom: 100 }} // Espaço para o footer
-          nestedScrollEnabled={true}
-        >
+        <View>
           <ProfileCard />
           {renderTaskManagement()}
           {renderMyApps()}
           {renderLocationMap()}
           {renderChat()}
-        </ScrollView>
+        </View>
       );
     }
 
@@ -1152,8 +1133,7 @@ case "atividades":
       </Modal>
     </View>
   );
-      case "relatorio":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Relatório de Atividades</Text>;
+      // caso "relatorio" removido (feature postergada)
       case "lembretes":
         return (
           <View style={{ flex: 1, backgroundColor: "#003366", paddingBottom: 100 }}>
@@ -1562,13 +1542,17 @@ case "atividades":
 
   // Se estiver na tela de atividades ou lembretes, retorna apenas o conteúdo dela
   if (activeScreen === "atividades" || activeScreen === "lembretes") {
-    return renderScreen();
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#003366' }} edges={['top', 'left', 'right']}>
+        {renderScreen()}
+      </SafeAreaView>
+    );
   }
 
   // Para todas as outras telas, mantém o layout com header e footer
   return (
-    <View style={{ flex: 1, backgroundColor: "#f5f5f5", top: Platform.OS === 'ios' ? 40 : 0 }}>
-      {/* Header */}
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f5f5f5" }} edges={['top','left','right']}>
+      {/* Header fixo no topo */}
       <HeaderBar
         titleBadge="CONTA RESPONSÁVEL"
         onToggleDrawer={toggleDrawer}
@@ -1580,17 +1564,23 @@ case "atividades":
         )}
       />
 
-      {/* Conteúdo da Tela com KeyboardAvoidingView */}
-      <KeyboardAvoidingView 
+      {/* Área rolável do corpo */}
+      <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
       >
-        {renderScreen()}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: Math.max(140, insets.bottom + 120) }}
+          nestedScrollEnabled
+        >
+          {renderScreen()}
+        </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Footer Navigation */}
-      <FooterNav onHelp={handleHelp} onInfo={handleInfo} onSettings={() => {}} />
+  {/* Footer flutuante */}
+  <FooterNav onHelp={handleHelp} onInfo={handleInfo} onSettings={() => {}} />
 
       {/* FAQ Modal */}
       <Modal
@@ -2211,6 +2201,6 @@ case "atividades":
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }

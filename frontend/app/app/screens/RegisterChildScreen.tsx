@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
-import { API_ENDPOINTS } from '../../config/api';
+import { API_ENDPOINTS } from '../config/api';
 
 export default function RegisterChildScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();

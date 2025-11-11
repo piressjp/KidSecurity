@@ -21,7 +21,7 @@ export default function AppRoutes() {
       <Stack.Screen name="SelectAccount" component={SelectAccountScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="AccessAccount" component={AccessAccountScreen} />
-  <Stack.Screen name="LinkAccount" component={LinkAccountScreen} />
+      <Stack.Screen name="LinkAccount" component={LinkAccountScreen} />
       <Stack.Screen name="ChildLinkCodeScreen" component={ChildLinkCodeScreen} />
       <Stack.Screen name="HomeResponsavel" component={HomeResponsavelScreen} />
       <Stack.Screen name="HomeFilho" component={HomeFilhoScreen} />

@@ -2,12 +2,17 @@ import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
+type ScreenType = "home" | "atividades" | "lembretes"; // removido "relatorio" (feature postergada)
 
-export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: ScreenType) => void }) => {
+type HomeContentProps = {
+  setActiveScreen: (screen: ScreenType) => void;
+  bottomPadding?: number; // padding inferior opcional
+};
+
+export const HomeContent = ({ setActiveScreen, bottomPadding = 0 }: HomeContentProps) => {
 
   return (
-    <View style={{ flex: 1, paddingBottom: 100 }}> {/* Adicionado padding bottom para o footer */}
+  <View style={{ flex: 1, paddingBottom: bottomPadding }}>
 
       {/* Gerenciamento de Tarefas */}
       <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Gerenciamento de Tarefas</Text>
@@ -35,25 +40,7 @@ export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: Scr
           <Text style={{ fontSize: 12 }}>Atividades</Text>
         </TouchableOpacity>
 
-        <View style={{ alignItems: "center" }}>
-          <View style={{
-            width: 65,
-            height: 65,
-            borderRadius: 32.5,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: "#0084ffff",
-            marginBottom: 8,
-            elevation: 3,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.25,
-            shadowRadius: 3.84,
-          }}>
-            <Ionicons name="bar-chart-outline" size={32} color="#fff" />
-          </View>
-          <Text style={{ fontSize: 12 }}>Relatório</Text>
-        </View>
+        {/* Relatório removido temporariamente */}
 
         <View style={{ alignItems: "center" }}>
           <TouchableOpacity 

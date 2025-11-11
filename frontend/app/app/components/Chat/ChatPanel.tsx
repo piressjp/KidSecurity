@@ -1,5 +1,5 @@
 import React, { RefObject, MutableRefObject } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 export type ChatMessage = {
@@ -23,6 +23,10 @@ export type ChatPanelProps = {
   scrollRef?: ScrollRefLike | null;
   determineIsMine?: (msg: ChatMessage) => boolean;
   maxHeight?: number;
+  showTitle?: boolean;
+  variant?: 'comfortable' | 'compact';
+  cardStyle?: ViewStyle;
+  listStyle?: ViewStyle;
 };
 
 export default function ChatPanel({
@@ -35,19 +39,31 @@ export default function ChatPanel({
   scrollRef,
   determineIsMine,
   maxHeight = 180,
+  showTitle = true,
+  variant = 'comfortable',
+  cardStyle,
+  listStyle,
 }: ChatPanelProps) {
+  const isCompact = variant === 'compact';
+  const titleMarginTop = isCompact ? 0 : 20;
+  const outerMargin = isCompact ? 12 : 15;
+  const innerPadding = isCompact ? 12 : 15;
+
   return (
     <View>
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>{title}</Text>
+      {showTitle && (
+        <Text style={{ marginTop: titleMarginTop, marginLeft: outerMargin, fontWeight: 'bold', fontSize: 18 }}>{title}</Text>
+      )}
       <View style={{
         backgroundColor: '#0b2d4d',
-        padding: 15,
-        margin: 15,
+        padding: innerPadding,
+        margin: outerMargin,
         borderRadius: 15,
+        ...(cardStyle || {})
       }}>
         <ScrollView
           ref={scrollRef as any}
-          style={{ maxHeight }}
+          style={{ maxHeight, ...(listStyle as any) }}
           contentContainerStyle={{ paddingHorizontal: 6 }}
           onContentSizeChange={() => scrollRef?.current?.scrollToEnd({ animated: true })}
         >

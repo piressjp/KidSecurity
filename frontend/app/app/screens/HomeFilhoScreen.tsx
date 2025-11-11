@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, useWindowDimensions, FlatList, TextInput } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -7,7 +8,7 @@ import { HomeContent } from "../../components/Home/HomeContent";
 import { FilhoScreenType } from "../types/screens";
 import { DeviceMonitoringService } from "../services/DeviceMonitoringService";
 import ProfileCardFilho from "../../components/Home/ui/ProfileCardFilho";
-import { API_ENDPOINTS } from "../../config/api";
+import { API_ENDPOINTS } from "../config/api";
 import { initRealtime } from "../config/realtime";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types";
@@ -20,6 +21,7 @@ import SOSButton from "../components/SOS/SOSButton";
 // which exposes a fixed set of menu buttons. We pass only setActiveScreen to it.
 
 export default function HomeFilhoScreen() {
+  const insets = useSafeAreaInsets();
   const [activeScreen, setActiveScreen] = useState<FilhoScreenType>("home");
   const [messageText, setMessageText] = useState<string>("");
   type ChatMessage = ChatMessageType;
@@ -648,7 +650,7 @@ export default function HomeFilhoScreen() {
             {/* Content - Lista ou Empty State */}
             <View style={{ 
               flex: 1,
-              paddingHorizontal: 20
+              paddingHorizontal: 2
             }}>
               {reminders.length > 0 ? (
                 <FlatList
@@ -747,18 +749,6 @@ export default function HomeFilhoScreen() {
             </View>
           </View>
         );
-      case "tarefas":
-        return (
-          <View style={{ padding: 16 }}>
-            <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tarefas Pendentes</Text>
-          </View>
-        );
-      case "conquistas":
-        return (
-          <View style={{ padding: 16 }}>
-            <Text style={{ fontSize: 20, fontWeight: "bold" }}>Minhas Conquistas</Text>
-          </View>
-        );
     default:
       return (
         <View>
@@ -773,19 +763,25 @@ export default function HomeFilhoScreen() {
             loading={loadingChat}
             scrollRef={chatScrollRef}
             determineIsMine={(m) => (chatPartnerId ? m.remetenteId !== chatPartnerId : false)}
+            variant="compact"
+            maxHeight={200}
           />
         </View>
       );
     }
   };
 
-  // Se estiver na tela de atividades ou lembretes, retorna apenas o conteúdo dela
+  // Se estiver na tela de atividades ou lembretes, retorna apenas o conteúdo dela (com SafeArea)
   if (activeScreen === "atividades" || activeScreen === "lembretes") {
-    return renderScreen();
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#003366' }} edges={['top', 'left', 'right']}> 
+        {renderScreen()}
+      </SafeAreaView>
+    );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f5f5f5" }} edges={['top', 'left', 'right']}>
       {/* Header */}
       <HeaderBar
         titleBadge="CONTA FILHO(A)"
@@ -797,11 +793,11 @@ export default function HomeFilhoScreen() {
       <KeyboardAvoidingView 
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
       >
         <ScrollView 
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingBottom: 100 }} // Espaço para o footer
+          contentContainerStyle={{ paddingBottom: Math.max(120, insets.bottom + 100) }} // Espaço para o footer
         >
           {renderScreen()}
         </ScrollView>
@@ -1360,6 +1356,6 @@ export default function HomeFilhoScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }

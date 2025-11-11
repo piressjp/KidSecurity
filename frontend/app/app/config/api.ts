@@ -1,54 +1,67 @@
-// Configuração da API
+// API unified configuration (merged duplicate api.ts files)
 const API_CONFIG = {
-  // URL da API em desenvolvimento
-  // NOTA: Use o IP da máquina (192.168.0.217) para testar em dispositivos iOS/Android
-  // Use 'localhost' apenas se estiver testando no navegador web
-  development: 'http://172.20.10.2:5165/api',
-  
-  // URL da API em produção (ajustar quando fazer deploy)
+  // Development base (adjust IP to your machine for device testing)
+  development: 'http://192.168.0.160:5165/api',
+  // Production base (placeholder – change when deploying)
   production: 'https://sua-api.com/api',
 };
 
-// Detecta o ambiente
 const isDevelopment = __DEV__;
 
-// Exporta a URL base da API
-export const API_BASE_URL = isDevelopment 
-  ? API_CONFIG.development 
+export const API_BASE_URL = isDevelopment
+  ? API_CONFIG.development
   : API_CONFIG.production;
 
-// URL do Hub SignalR
-export const HUB_URL = isDevelopment 
-  ? 'http://192.168.0.217:5165/hubs/realtime' 
-  : 'https://sua-api.com/hubs/realtime';
+// Derive hub base from API (ensures single source of truth)
+export const HUB_BASE = API_BASE_URL.replace(/\/api$/, '');
+export const HUB_URL = `${HUB_BASE}/hubs/realtime`;
 
-// Endpoints da API
 export const API_ENDPOINTS = {
-  // Autenticação
+  // Auth
   LOGIN: `${API_BASE_URL}/auth/login`,
   REGISTER: `${API_BASE_URL}/auth/register`,
-  
-  // Atividades
-  ATIVIDADES: `${API_BASE_URL}/atividades`,
-  ATIVIDADES_BY_FILHO: (filhoId: number) => `${API_BASE_URL}/atividades/filho/${filhoId}`,
-  MARCAR_ATIVIDADE_CONCLUIDA: (atividadeId: number) => `${API_BASE_URL}/atividades/${atividadeId}/concluir`,
-  DELETAR_ATIVIDADE: (atividadeId: number) => `${API_BASE_URL}/atividades/${atividadeId}`,
-  
-  // Lembretes
-  LEMBRETES: `${API_BASE_URL}/lembretes`,
-  LEMBRETES_BY_FILHO: (filhoId: number) => `${API_BASE_URL}/lembretes/filho/${filhoId}`,
-  ATUALIZAR_LEMBRETE: (id: number) => `${API_BASE_URL}/lembretes/${id}`,
-  DELETAR_LEMBRETE: (id: number) => `${API_BASE_URL}/lembretes/${id}`,
-  
-  // Usuários
-  USERS: `${API_BASE_URL}/users`,
-  USER_BY_ID: (userId: number) => `${API_BASE_URL}/users/${userId}`,
-  DEVICE_STATUS: (userId: number) => `${API_BASE_URL}/users/${userId}/device-status`,
-  UPLOAD_PROFILE_PHOTO: (userId: number) => `${API_BASE_URL}/users/${userId}/upload-photo`,
-  SAVE_PUSH_TOKEN: (userId: number) => `${API_BASE_URL}/users/${userId}/push-token`,
 
-  // Linking
-  GENERATE_CODE: `${API_BASE_URL}/link/generate`,
-  LINK_ACCOUNT: `${API_BASE_URL}/link/link`,
-  MY_CHILDREN: `${API_BASE_URL}/link/my-children`,
+  // Linking / Vinculação
+  LINK_GENERATE: `${API_BASE_URL}/link/generate`,
+  LINK_VALIDATE: `${API_BASE_URL}/link/validate`,
+  LINK_CHILDREN: (responsavelId: number | string) => `${API_BASE_URL}/link/children/${responsavelId}`,
+  GENERATE_CODE: `${API_BASE_URL}/link/generate`, // legacy naming compatibility
+  LINK_ACCOUNT: `${API_BASE_URL}/link/link`, // legacy
+  MY_CHILDREN: `${API_BASE_URL}/link/my-children`, // legacy
+
+  // Activities / Atividades
+  ATIVIDADES: `${API_BASE_URL}/atividades`,
+  ATIVIDADES_BY_FILHO: (filhoId: number | string) => `${API_BASE_URL}/atividades/filho/${filhoId}`,
+  MARCAR_ATIVIDADE_CONCLUIDA: (atividadeId: number | string) => `${API_BASE_URL}/atividades/${atividadeId}/concluir`,
+  DELETAR_ATIVIDADE: (atividadeId: number | string) => `${API_BASE_URL}/atividades/${atividadeId}`,
+
+  // Reminders / Lembretes
+  LEMBRETES: `${API_BASE_URL}/lembretes`,
+  LEMBRETES_BY_FILHO: (filhoId: number | string) => `${API_BASE_URL}/lembretes/filho/${filhoId}`,
+  ATUALIZAR_LEMBRETE: (id: number | string) => `${API_BASE_URL}/lembretes/${id}`,
+  DELETAR_LEMBRETE: (id: number | string) => `${API_BASE_URL}/lembretes/${id}`,
+
+  // Users / Usuários
+  USERS: `${API_BASE_URL}/users`,
+  USER_BY_ID: (userId: number | string) => `${API_BASE_URL}/users/${userId}`,
+  DEVICE_STATUS: (userId: number | string) => `${API_BASE_URL}/users/${userId}/device-status`, // legacy name
+  UPDATE_DEVICE_STATUS: (userId: number | string) => `${API_BASE_URL}/users/${userId}/device-status`,
+  SAVE_PUSH_TOKEN: (userId: number | string) => `${API_BASE_URL}/users/${userId}/push-token`,
+  UPDATE_PROFILE_PHOTO: (userId: number | string) => `${API_BASE_URL}/users/${userId}/profile-photo`,
+  UPLOAD_PROFILE_PHOTO: (userId: number | string) => `${API_BASE_URL}/users/${userId}/upload-photo`,
+
+  // Notifications
+  NOTIFICATIONS_BY_RESPONSAVEL: (responsavelId: number | string) => `${API_BASE_URL}/notifications/${responsavelId}`,
+  NOTIFICATION_MARK_READ: (id: number | string) => `${API_BASE_URL}/notifications/${id}/read`,
+
+  // Chat / Mensagens
+  CHAT_CONVERSA: (userA: number | string, userB: number | string, take: number = 50, beforeId?: number) => {
+    const params = new URLSearchParams();
+    params.set('take', String(take));
+    if (beforeId != null) params.set('beforeId', String(beforeId));
+    return `${API_BASE_URL}/mensagens/conversa/${userA}/${userB}?${params.toString()}`;
+  },
+  CHAT_ENVIAR: `${API_BASE_URL}/mensagens`,
 };
+
+// Note: retained legacy keys (GENERATE_CODE, LINK_ACCOUNT, MY_CHILDREN, DEVICE_STATUS) for backward compatibility.

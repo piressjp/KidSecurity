@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 export type FooterNavProps = {
@@ -9,10 +10,11 @@ export type FooterNavProps = {
 };
 
 export default function FooterNav({ onHelp, onInfo, onSettings }: FooterNavProps) {
+  const insets = useSafeAreaInsets();
   return (
     <View style={{
       position: 'absolute',
-      bottom: 20,
+      bottom: Math.max(12, insets.bottom + 12),
       left: 20,
       right: 20,
       backgroundColor: '#003366',

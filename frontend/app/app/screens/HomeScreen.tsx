@@ -6,7 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 
-type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
+type ScreenType = "home" | "atividades" | "lembretes"; // removido "relatorio"
 
 export default function HomeScreen() {
   const [activeScreen, setActiveScreen] = useState<ScreenType>("home");
@@ -33,8 +33,7 @@ export default function HomeScreen() {
     switch (activeScreen) {
       case "atividades":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Atividades</Text>;
-      case "relatorio":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Relatório</Text>;
+      // case "relatorio" removido (feature postergada)
       case "lembretes":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Lembretes</Text>;
       default:

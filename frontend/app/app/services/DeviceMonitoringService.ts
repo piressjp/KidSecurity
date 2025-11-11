@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_ENDPOINTS } from '../../config/api';
+import { API_ENDPOINTS } from '../config/api';
 
 /**
  * Serviço para monitorar e enviar dados do dispositivo do filho para o backend
@@ -26,7 +26,7 @@ export class DeviceMonitoringService {
     // Configurar atualização periódica a cada 5 minutos
     this.updateInterval = setInterval(async () => {
       await this.sendUpdate(auth.userId, auth.token);
-    }, 5 * 60 * 1000);
+    }, 1 * 60 * 1000);
   }
 
   /**
@@ -51,8 +51,8 @@ export class DeviceMonitoringService {
       let bateriaNivel = 85; // fallback padrão
       try {
         // @ts-ignore - import dinâmico opcional
-  // Usa string concatenation para evitar erro de resolução quando o módulo não está instalado
-  const Battery: any = await import('expo-' + 'battery');
+        // Usa string concatenation para evitar erro de resolução quando o módulo não está instalado
+        const Battery: any = await import('expo-' + 'battery');
         if (Battery?.getBatteryLevelAsync) {
           const level = await Battery.getBatteryLevelAsync();
           if (typeof level === 'number' && !isNaN(level)) {
