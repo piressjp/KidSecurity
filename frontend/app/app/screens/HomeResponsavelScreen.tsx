@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, TextInput, FlatList, Modal, Alert, KeyboardAvoidingView, Platform, Animated } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import MapView, { Marker } from "react-native-maps";
+import { useNavigation } from "@react-navigation/native";
+// Avoid importing react-native-maps on web to prevent bundling errors
 import ProfileCard from "../../components/Home/ui/ProfileCard";
 import { ResponsavelScreenType, FilhoScreenType } from "../types/screens";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_ENDPOINTS } from "../../config/api";
 import { initRealtime } from "../config/realtime";
+// Chat endpoints will be accessed through API_ENDPOINTS alias already imported as API_ENDPOINTS
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 
@@ -42,13 +43,72 @@ export default function HomeResponsavelScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const drawerAnimation = useRef(new Animated.Value(-300)).current;
-  const router = useRouter();
+  const navigation = useNavigation<any>();
   const realtimeRef = useRef<any>(null);
+  const chatScrollRef = useRef<ScrollView | null>(null);
+  const sortAsc = (a: ChatMessage, b: ChatMessage) => a.id - b.id;
   
-  type Message = { id: string; text: string; from: "me" | "other" };
-  const [messages, setMessages] = useState<Message[]>([
-    { id: "1", text: "-Olá pai, está tudo bem!", from: "other" },
-  ]);
+  type ChatMessage = { id: number; conteudo: string; dataEnvio: string; remetenteId: number; destinatarioId: number; lida: boolean };
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatPartnerId, setChatPartnerId] = useState<number | null>(null); // filho selecionado para chat
+  const [loadingChat, setLoadingChat] = useState(false);
+
+  // Carregar histórico do chat (escopo do componente para ser reutilizado em efeitos e UI)
+  const loadChatHistory = async (filhoId: number) => {
+    setLoadingChat(true);
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+  const url = API_ENDPOINTS.CHAT_CONVERSA(auth.userId, filhoId, 100);
+      const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${auth.token}` } });
+      if (resp.ok) {
+        const data = await resp.json();
+        const list: ChatMessage[] = Array.isArray(data) ? data : [];
+        setMessages(list.sort(sortAsc));
+        setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: false }), 50);
+      }
+    } catch (e) {
+      console.warn('Falha ao carregar histórico de chat', e);
+    } finally {
+      setLoadingChat(false);
+    }
+  };
+
+  // Enviar mensagem (escopo do componente para uso no onPress)
+  const sendChatMessage = async () => {
+    const text = messageText.trim();
+    if (!text || !chatPartnerId) return;
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+      const resp = await fetch(API_ENDPOINTS.CHAT_ENVIAR, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${auth.token}`
+        },
+        body: JSON.stringify({
+          remetenteId: auth.userId,
+          destinatarioId: chatPartnerId,
+          conteudo: text
+        })
+      });
+      if (!resp.ok) throw new Error('Falha ao enviar');
+      const saved = await resp.json(); // será ecoado também via SignalR, mas adicionamos otimisticamente se necessário
+      setMessages(prev => {
+        if (prev.some(m => m.id === saved.id)) return prev;
+        const next = [...prev, saved].sort(sortAsc);
+        queueMicrotask(() => chatScrollRef.current?.scrollToEnd({ animated: true }));
+        return next;
+      });
+      setMessageText('');
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível enviar a mensagem');
+      console.error(e);
+    }
+  };
 
   // Push notifications: registra token e escuta alertas em tempo real
   useEffect(() => {
@@ -139,7 +199,7 @@ export default function HomeResponsavelScreen() {
     if (activeScreen === "lembretes") loadReminders();
   }, [activeScreen]);
 
-  // Conectar ao hub de tempo real (SignalR) e atualizar atividades ao vivo
+  // Conectar ao hub de tempo real (SignalR) para atividades/lembretes + mensagens
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -153,6 +213,24 @@ export default function HomeResponsavelScreen() {
           onAtividadeDeletada: () => { if (mounted) loadActivities(); },
           onLembreteAtualizado: () => { if (mounted) loadReminders(); },
           onLembreteDeletado: () => { if (mounted) loadReminders(); },
+        });
+        // Mensagens recebidas (filtrar pela conversa com o filho selecionado)
+        connection.on('mensagemRecebida', (msg: ChatMessage) => {
+          const involvesMe = msg.remetenteId === auth.userId || msg.destinatarioId === auth.userId;
+          if (!involvesMe) return;
+          if (selectedChild) {
+            const belongsToSelectedChild = (
+              (msg.remetenteId === auth.userId && msg.destinatarioId === selectedChild.id) ||
+              (msg.remetenteId === selectedChild.id && msg.destinatarioId === auth.userId)
+            );
+            if (!belongsToSelectedChild) return;
+          }
+          setMessages(prev => {
+            if (prev.some(m => m.id === msg.id)) return prev;
+            const next = [...prev, msg].sort(sortAsc);
+            queueMicrotask(() => chatScrollRef.current?.scrollToEnd({ animated: true }));
+            return next;
+          });
         });
         realtimeRef.current = connection;
       } catch (e) {
@@ -175,12 +253,18 @@ export default function HomeResponsavelScreen() {
       try {
         const selectedChildRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
         if (selectedChildRaw) {
-          setSelectedChild(JSON.parse(selectedChildRaw));
+            const child = JSON.parse(selectedChildRaw);
+            setSelectedChild(child);
+            setChatPartnerId(child.id);
+            // Troca de conversa: limpa lista e carrega histórico do filho selecionado
+            setMessages([]);
+            loadChatHistory(child.id).catch(()=>{});
         }
       } catch (error) {
         console.error('Erro ao carregar filho selecionado:', error);
       }
     };
+
     loadSelectedChild();
   }, []);
 
@@ -250,7 +334,7 @@ export default function HomeResponsavelScreen() {
         },
         {
           text: "OK",
-          onPress: () => router.replace("/screens/SelectAccountScreen")
+          onPress: () => navigation.reset({ index: 0, routes: [{ name: 'SelectAccount' }] })
         }
       ]
     );
@@ -619,54 +703,85 @@ export default function HomeResponsavelScreen() {
     setSelectedMinute((prev) => (prev - 1 + 60) % 60);
   };
 
-  const renderLocationMap = () => (
-    <View>
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>
-        Localização em Tempo Real
-      </Text>
-      <View style={{ 
-        margin: 15, 
-        borderRadius: 15, 
-        overflow: 'hidden', 
-        height: 200,
-        backgroundColor: '#fff',
-        elevation: 3,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-      }}>
-        <MapView
-          style={{ flex: 1 }}
-          initialRegion={{
-            latitude: -18.9127,
-            longitude: -48.2755,
-            latitudeDelta: 0.01,
-            longitudeDelta: 0.01,
-          }}
-        >
-          <Marker
-            coordinate={{
+  const renderLocationMap = () => {
+    if (Platform.OS === 'web') {
+      // Placeholder on web to avoid importing native-only maps
+      return (
+        <View>
+          <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>
+            Localização em Tempo Real
+          </Text>
+          <View style={{
+            margin: 15,
+            borderRadius: 15,
+            overflow: 'hidden',
+            height: 200,
+            backgroundColor: '#fff',
+            elevation: 3,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.25,
+            shadowRadius: 3.84,
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}>
+            <Text style={{ color: '#003366' }}>Mapa indisponível na Web</Text>
+          </View>
+        </View>
+      );
+    }
+
+    // Native platforms: require react-native-maps dynamically
+    const Maps = require('react-native-maps');
+    const MapViewNative = Maps.default;
+    const MarkerNative = Maps.Marker;
+
+    return (
+      <View>
+        <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>
+          Localização em Tempo Real
+        </Text>
+        <View style={{
+          margin: 15,
+          borderRadius: 15,
+          overflow: 'hidden',
+          height: 200,
+          backgroundColor: '#fff',
+          elevation: 3,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.25,
+          shadowRadius: 3.84,
+        }}>
+          <MapViewNative
+            style={{ flex: 1 }}
+            initialRegion={{
               latitude: -18.9127,
               longitude: -48.2755,
+              latitudeDelta: 0.01,
+              longitudeDelta: 0.01,
             }}
-            title="Localização do Filho"
-            description="Último local registrado"
           >
-            <View style={{
-              backgroundColor: '#003366',
-              borderRadius: 20,
-              padding: 5,
-              borderWidth: 2,
-              borderColor: '#fff',
-            }}>
-              <Ionicons name="person" size={20} color="#fff" />
-            </View>
-          </Marker>
-        </MapView>
+            <MarkerNative
+              coordinate={{ latitude: -18.9127, longitude: -48.2755 }}
+              title="Localização do Filho"
+              description="Último local registrado"
+            >
+              <View style={{
+                backgroundColor: '#003366',
+                borderRadius: 20,
+                padding: 5,
+                borderWidth: 2,
+                borderColor: '#fff',
+              }}>
+                <Ionicons name="person" size={20} color="#fff" />
+              </View>
+            </MarkerNative>
+          </MapViewNative>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   const handleDeleteAtividade = async (atividadeId: number) => {
     Alert.alert(
@@ -817,62 +932,61 @@ export default function HomeResponsavelScreen() {
     </View>
   );
 
-  const renderChat = () => {
-    const sendMessage = () => {
-      const text = messageText.trim();
-      if (!text) return;
-      const next: Message = { id: String(Date.now()), text, from: "me" };
-      setMessages((s) => [...s, next]);
-      setMessageText("");
-    };
-
-    return (
-      <View>
-        <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Bate-Papo</Text>
-        <View style={{
-          backgroundColor: '#0b2d4d',
-          padding: 15,
-          margin: 15,
-          borderRadius: 15,
-        }}>
-          <ScrollView style={{ maxHeight: 140 }} contentContainerStyle={{ paddingHorizontal: 6 }}>
-            {messages.map((item) => (
-              <View key={item.id} style={{ width: '100%', alignItems: item.from === 'me' ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
+  const renderChat = () => (
+    <View>
+      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Bate-Papo</Text>
+      <View style={{
+        backgroundColor: '#0b2d4d',
+        padding: 15,
+        margin: 15,
+        borderRadius: 15,
+      }}>
+        <ScrollView
+          ref={chatScrollRef}
+          style={{ maxHeight: 180 }}
+          contentContainerStyle={{ paddingHorizontal: 6 }}
+          onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
+        >
+          {loadingChat && <Text style={{ color: '#fff' }}>Carregando...</Text>}
+          {messages.map(item => {
+            const isMine = selectedChild && item.remetenteId === selectedChild.id ? false : true; // responsável sees child's messages as 'other'
+            const conteudo = item.conteudo;
+            return (
+              <View key={item.id} style={{ width: '100%', alignItems: isMine ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
                 <View style={{
-                  backgroundColor: item.from === 'me' ? '#2ecc71' : '#e9e9e9',
+                  backgroundColor: isMine ? '#2ecc71' : '#e9e9e9',
                   paddingHorizontal: 12,
                   paddingVertical: 10,
                   borderRadius: 14,
-                  maxWidth: '85%',
+                  maxWidth: '85%'
                 }}>
-                  <Text style={{ color: item.from === 'me' ? '#003366' : '#000' }}>{item.text}</Text>
+                  <Text style={{ color: isMine ? '#003366' : '#000' }}>{conteudo}</Text>
                 </View>
               </View>
-            ))}
-          </ScrollView>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-            <TextInput
-              value={messageText}
-              onChangeText={setMessageText}
-              placeholder='Escreva uma mensagem...'
-              placeholderTextColor='#666'
-              style={{
-                flex: 1,
-                backgroundColor: '#e9e9e9',
-                paddingVertical: 8,
-                paddingHorizontal: 14,
-                borderRadius: 20,
-              }}
-            />
-            <TouchableOpacity onPress={sendMessage} style={{ marginLeft: 8, backgroundColor: '#2ecc71', width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' }}>
-              <Ionicons name='send' size={18} color='#fff' />
-            </TouchableOpacity>
-          </View>
+            );
+          })}
+        </ScrollView>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
+          <TextInput
+            value={messageText}
+            onChangeText={setMessageText}
+            placeholder='Escreva uma mensagem...'
+            placeholderTextColor='#666'
+            style={{
+              flex: 1,
+              backgroundColor: '#e9e9e9',
+              paddingVertical: 8,
+              paddingHorizontal: 14,
+              borderRadius: 20,
+            }}
+          />
+          <TouchableOpacity onPress={sendChatMessage} style={{ marginLeft: 8, backgroundColor: '#2ecc71', width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' }}>
+            <Ionicons name='send' size={18} color='#fff' />
+          </TouchableOpacity>
         </View>
       </View>
-    );
-  };
+    </View>
+  );
 
   const renderMyApps = () => (
     <View>
@@ -1494,7 +1608,7 @@ case "atividades":
 
   // Para todas as outras telas, mantém o layout com header e footer
   return (
-    <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
+    <View style={{ flex: 1, backgroundColor: "#f5f5f5", top: Platform.OS === 'ios' ? 40 : 0 }}>
       {/* Header */}
       <View style={{ backgroundColor: "#003366", flexDirection: "row", justifyContent: "space-between", padding: 15, alignItems: "center", position: "relative" }}>
         {/* left button */}
@@ -1511,7 +1625,7 @@ case "atividades":
 
         {/* right icons (kept as-is) */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <TouchableOpacity onPress={() => router.push("/screens/AccessAccountScreen")}>
+          <TouchableOpacity onPress={() => navigation.navigate('AccessAccount')}>
             <Ionicons name="person-circle-outline" size={35} color="#fff" />
           </TouchableOpacity>
           <TouchableOpacity onPress={handleLogout}>

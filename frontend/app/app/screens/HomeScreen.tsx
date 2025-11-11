@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { HomeContent } from "../../components/Home/HomeContent"; // ajuste o caminho conforme necessário
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types';
 
 type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
 
 export default function HomeScreen() {
   const [activeScreen, setActiveScreen] = useState<ScreenType>("home");
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const handleLogout = () => {
     Alert.alert(
@@ -21,7 +23,7 @@ export default function HomeScreen() {
         },
         {
           text: "OK",
-          onPress: () => router.replace("/screens/SelectAccountScreen")
+          onPress: () => navigation.reset({ index: 0, routes: [{ name: 'SelectAccount' }] })
         }
       ]
     );

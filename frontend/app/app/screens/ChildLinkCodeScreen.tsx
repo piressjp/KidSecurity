@@ -1,19 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../types';
 import { API_ENDPOINTS } from '../../config/api';
 
 export default function ChildLinkCodeScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const params = (route.params as any) || {};
   
   // Recebe os dados do cadastro anterior
   const { childId } = params;
   
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Guarda: se não houver childId, alertar e voltar
+  useEffect(() => {
+    if (!childId) {
+      Alert.alert(
+        'Atenção',
+        'Identificador da conta da criança não encontrado. Volte e refaça o cadastro.',
+        [{ text: 'OK', onPress: () => navigation.goBack() }]
+      );
+    }
+  }, [childId, navigation]);
 
   async function handleValidateCode() {
     if (!code || code.trim().length !== 6) {
@@ -39,7 +53,7 @@ export default function ChildLinkCodeScreen() {
           `Conta vinculada com sucesso ao responsável ${data.responsavel.Nome}!`,
           [{
             text: "OK",
-            onPress: () => router.replace("/screens/HomeFilhoScreen")
+            onPress: () => navigation.reset({ index: 0, routes: [{ name: 'HomeFilho' }] })
           }]
         );
       } else {
@@ -84,7 +98,7 @@ export default function ChildLinkCodeScreen() {
       <View style={{ flex: 1, paddingHorizontal: 32, paddingTop: 60, zIndex: 1 }}>
         {/* Botão voltar */}
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => navigation.goBack()}
           style={{ alignSelf: 'flex-start', marginBottom: 20 }}
         >
           <Ionicons name="arrow-back" size={28} color="#2E7D7A" />

@@ -15,5 +15,10 @@ namespace api.Hubs
             // Nothing special for now; groups auto-clean on disconnect
             await base.OnDisconnectedAsync(exception);
         }
+        // Allow client to explicitly leave (optional)
+        public async Task UnregisterUser(int userId)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"user:{userId}");
+        }
     }
 }

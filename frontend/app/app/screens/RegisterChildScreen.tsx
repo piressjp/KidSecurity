@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../types';
 import { API_ENDPOINTS } from '../../config/api';
 
 export default function RegisterChildScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [name, setName] = useState('');
   const [birth, setBirth] = useState(''); // dd/mm/aaaa
@@ -91,15 +93,9 @@ export default function RegisterChildScreen() {
       if (res.status === 201 || res.ok) {
         const data = await res.json();
         console.log("Child registered", data);
-        // Redirecionar para tela de vinculação com código
-        router.push({
-          pathname: "/screens/ChildLinkCodeScreen",
-          params: {
-            childId: data.id,
-            nome: name,
-            email: email
-          }
-        });
+        
+      // Fluxo do FILHO: ao cadastrar, segue imediatamente para vinculação de código
+      navigation.replace('ChildLinkCodeScreen', { childId: data.id });
       } else {
         const err = await res.json().catch(() => ({}));
         Alert.alert("Erro", err?.message || "Falha ao cadastrar filho.");
@@ -142,11 +138,11 @@ export default function RegisterChildScreen() {
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Voltar"
-        onPress={() => router.push('/screens/LoginScreen?accountType=filho')}
+          onPress={() => navigation.navigate('Login', { accountType: 'filho' })}
         style={{
           position: 'absolute',
-          top: 16,
-          left: 16,
+          top: 40,
+          left: 20,
           width: 36,
           height: 36,
           borderRadius: 18,
@@ -294,6 +290,11 @@ export default function RegisterChildScreen() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoComplete="off"
+            textContentType="oneTimeCode"
+            onFocus={() => setPassword("")}
             style={{
               width: '90%',
               backgroundColor: '#fff',
@@ -314,6 +315,11 @@ export default function RegisterChildScreen() {
             secureTextEntry
             value={confirm}
             onChangeText={setConfirm}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoComplete="off"
+            textContentType="oneTimeCode"
+            onFocus={() => setConfirm("")}
             style={{
               width: '90%',
               backgroundColor: '#fff',

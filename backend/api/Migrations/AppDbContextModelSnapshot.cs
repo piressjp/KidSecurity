@@ -135,6 +135,40 @@ namespace api.Migrations
                     b.ToTable("LinkCodes");
                 });
 
+            modelBuilder.Entity("api.Models.Mensagem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DataEnvio")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DestinatarioId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Lida")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RemetenteId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DataEnvio");
+
+                    b.HasIndex("DestinatarioId");
+
+                    b.HasIndex("RemetenteId", "DestinatarioId");
+
+                    b.ToTable("Mensagens");
+                });
+
             modelBuilder.Entity("api.Models.Notification", b =>
                 {
                     b.Property<int>("Id")
@@ -187,9 +221,6 @@ namespace api.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("FotoPerfilUrl")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Genero")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("Idade")
@@ -250,6 +281,25 @@ namespace api.Migrations
                         .IsRequired();
 
                     b.Navigation("Responsavel");
+                });
+
+            modelBuilder.Entity("api.Models.Mensagem", b =>
+                {
+                    b.HasOne("api.Models.User", "Destinatario")
+                        .WithMany()
+                        .HasForeignKey("DestinatarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("api.Models.User", "Remetente")
+                        .WithMany()
+                        .HasForeignKey("RemetenteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Destinatario");
+
+                    b.Navigation("Remetente");
                 });
 
             modelBuilder.Entity("api.Models.User", b =>

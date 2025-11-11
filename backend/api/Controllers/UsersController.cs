@@ -28,7 +28,7 @@ namespace api.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<object>> GetUser(int id)
         {
-            // Buscar apenas campos necessários para evitar erro de colunas ausentes
+            // Buscar apenas campos necessários para o app (evita SELECT *)
             var user = await _context.Users
                 .AsNoTracking()
                 .Where(u => u.Id == id)
@@ -39,11 +39,14 @@ namespace api.Controllers
                     u.Email,
                     u.AccountType,
                     u.DataNascimento,
+                    u.Idade,
+                    // u.Genero, // campo não existe no modelo atual
                     u.FotoPerfilUrl,
                     u.TempoUsoHoje,
                     u.BateriaNivel,
                     u.UltimaAtualizacao,
-                    u.PushToken
+                    u.PushToken,
+                    u.ResponsavelId
                 })
                 .FirstOrDefaultAsync();
 

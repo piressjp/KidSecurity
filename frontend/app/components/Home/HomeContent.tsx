@@ -1,15 +1,10 @@
-import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, FlatList } from "react-native";
+import React from "react";
+import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
 
 export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: ScreenType) => void }) => {
-  type Message = { id: string; text: string; from: "me" | "other" };
-  const [messageText, setMessageText] = useState<string>("");
-  const [messages, setMessages] = useState<Message[]>([
-    { id: "1", text: "Oi pai, está tudo bem!", from: "me" },
-  ]);
 
   return (
     <View style={{ flex: 1, paddingBottom: 100 }}> {/* Adicionado padding bottom para o footer */}
@@ -120,59 +115,7 @@ export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: Scr
         </View>
       </View>
 
-      {/* Bate-papo */}
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Bate-Papo</Text>
-      <View style={{
-        backgroundColor: "#0b2d4d",
-        padding: 15,
-        margin: 15,
-        borderRadius: 15,
-      }}>
-        <View style={{ height: 140 }}>
-          <FlatList
-            data={messages}
-            keyExtractor={(i) => i.id}
-            renderItem={({ item }) => (
-              <View style={{ width: '100%', alignItems: item.from === 'me' ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
-                <View style={{
-                  backgroundColor: item.from === 'me' ? '#2ecc71' : '#e9e9e9',
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  borderRadius: 14,
-                  maxWidth: '85%'
-                }}>
-                  <Text style={{ color: item.from === 'me' ? '#003366' : '#000' }}>{item.text}</Text>
-                </View>
-              </View>
-            )}
-            contentContainerStyle={{ paddingHorizontal: 6 }}
-          />
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-          <TextInput
-            value={messageText}
-            onChangeText={setMessageText}
-            placeholder="Escreva uma mensagem..."
-            placeholderTextColor="#666"
-            style={{
-              flex: 1,
-              backgroundColor: '#e9e9e9',
-              paddingVertical: 8,
-              paddingHorizontal: 14,
-              borderRadius: 20,
-            }}
-          />
-          <TouchableOpacity onPress={() => {
-            const text = messageText.trim();
-            if (!text) return;
-            setMessages(s => [...s, { id: String(Date.now()), text, from: 'me' }]);
-            setMessageText('');
-          }} style={{ marginLeft: 8, backgroundColor: '#2ecc71', width: 42, height: 42, borderRadius: 21, justifyContent:'center', alignItems:'center' }}>
-            <Ionicons name="send" size={18} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      </View>
+      {/* Chat removido daqui; o chat real é renderizado nas telas principais (filho/responsável) */}
     </View>
   );
 };

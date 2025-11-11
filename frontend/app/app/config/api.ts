@@ -3,7 +3,7 @@ const API_CONFIG = {
   // URL da API em desenvolvimento
   // NOTA: Use o IP da máquina (192.168.0.217) para testar em dispositivos iOS/Android
   // Use 'localhost' apenas se estiver testando no navegador web
-  development: 'http://192.168.0.217:5165/api',
+  development: 'http://172.20.10.2:5165/api',
   
   // URL da API em produção (ajustar quando fazer deploy)
   production: 'https://sua-api.com/api',

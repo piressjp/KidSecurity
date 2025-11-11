@@ -1,13 +1,15 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, Image, Alert, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../types';
 import { API_ENDPOINTS } from "../../config/api";
 
 export default function RegisterScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams();
-  const accountType = (params.accountType as "responsavel" | "filho") ?? "responsavel";
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const accountType = (route.params as any)?.accountType ?? 'responsavel';
 
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -27,6 +29,8 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
+      console.log('[REGISTER] endpoint:', API_ENDPOINTS.REGISTER);
+      
       const res = await fetch(API_ENDPOINTS.REGISTER, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -37,13 +41,7 @@ export default function RegisterScreen() {
         const data = await res.json();
         console.log("registered", data);
         Alert.alert("Sucesso", "Cadastro realizado com sucesso. Faça login para continuar.", [
-          {
-            text: "OK",
-            onPress: () => {
-              // Redireciona para a tela de login após cadastro
-              router.replace("/screens/LoginScreen");
-            },
-          },
+          { text: 'OK', onPress: () => navigation.navigate('Login', { accountType }) }
         ]);
       } else {
         const err = await res.json().catch(() => ({}));
@@ -52,7 +50,10 @@ export default function RegisterScreen() {
       }
     } catch (e) {
       console.error(e);
-      Alert.alert("Erro", "Não foi possível conectar ao servidor. Ajuste a baseUrl se necessário.");
+      Alert.alert(
+        "Erro",
+        `Não foi possível conectar ao servidor.\nVerifique a baseUrl: ${API_ENDPOINTS.REGISTER}`
+      );
     } finally {
       setLoading(false);
     }
@@ -137,6 +138,11 @@ export default function RegisterScreen() {
             secureTextEntry
             value={senha}
             onChangeText={setSenha}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoComplete="off"
+            textContentType="oneTimeCode"
+            onFocus={() => setSenha("")}
             style={{
               backgroundColor: "#fff",
               paddingVertical: 12,
@@ -154,6 +160,11 @@ export default function RegisterScreen() {
             secureTextEntry
             value={confirma}
             onChangeText={setConfirma}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoComplete="off"
+            textContentType="oneTimeCode"
+            onFocus={() => setConfirma("")}
             style={{
               backgroundColor: "#fff",
               paddingVertical: 12,
@@ -185,7 +196,7 @@ export default function RegisterScreen() {
             <Text style={{ color: "#000" }}>
               ou
             </Text>
-            <TouchableOpacity onPress={() => router.push({ pathname: '/screens/LoginScreen', params: { accountType } } as any)}>
+            <TouchableOpacity onPress={() => navigation.navigate('Login', { accountType })}>
               <Text style={{ color: "#007B7F", marginTop: 8 }}>Já possui uma conta? Faça login</Text>
             </TouchableOpacity>
           </View>

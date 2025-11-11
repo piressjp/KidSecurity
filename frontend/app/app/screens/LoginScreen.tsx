@@ -9,14 +9,17 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter, useLocalSearchParams } from "expo-router";
+// Removed expo-router; using React Navigation
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_ENDPOINTS } from "../../config/api";
 
 export default function LoginScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams();
-  const accountType = (params.accountType as "responsavel" | "filho") ?? "responsavel";
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const accountType = (route.params as any)?.accountType ?? 'responsavel';
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -35,10 +38,9 @@ export default function LoginScreen() {
         await AsyncStorage.setItem("@kidsecurity:auth", JSON.stringify(data));
         console.log("login ok", data);
         if (accountType === "responsavel") {
-          // Após login do responsável, ir para a tela "Acessar conta"
-          router.push("/screens/AccessAccountScreen");
+          navigation.navigate('AccessAccount');
         } else {
-          router.push("/screens/HomeFilhoScreen");
+          navigation.navigate('HomeFilho');
         }
       } else {
         Alert.alert("Erro", "Credenciais inválidas");
@@ -63,11 +65,11 @@ export default function LoginScreen() {
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Voltar"
-        onPress={() => router.push('/screens/SelectAccountScreen')}
+  onPress={() => navigation.navigate('SelectAccount')}
         style={{
           position: 'absolute',
-          top: 20,
-          left: 16,
+          top: 40,
+          left: 20,
           width: 36,
           height: 36,
           borderRadius: 18,
@@ -153,6 +155,11 @@ export default function LoginScreen() {
           secureTextEntry
           value={senha}
           onChangeText={setSenha}
+          autoCorrect={false}
+          autoCapitalize="none"
+          autoComplete="off"
+          textContentType="oneTimeCode"
+          onFocus={() => setSenha("")}
           style={{
             width: "100%",
             backgroundColor: "#fff",
@@ -197,7 +204,7 @@ export default function LoginScreen() {
         </TouchableOpacity>
 
         {/* Login com Google/Apple */}
-        <TouchableOpacity
+        {/* <TouchableOpacity
           style={{
             backgroundColor: "#4b4a50ff",
             width: "100%",
@@ -231,15 +238,15 @@ export default function LoginScreen() {
           }}
         >
           <Text style={{ fontSize: 15, color: "#ffffffff" }}>Entrar com Apple</Text>
-        </TouchableOpacity>
+        </TouchableOpacity> */}
 
         {/* Link de cadastro */}
         <TouchableOpacity
           onPress={() => {
             if (accountType === 'filho') {
-              router.push('/screens/RegisterChildScreen');
+              navigation.navigate("RegisterChildScreen");
             } else {
-              router.push({ pathname: '/screens/RegisterScreen', params: { accountType } } as any);
+              navigation.navigate("RegisterScreen", { accountType });
             }
           }}
         >

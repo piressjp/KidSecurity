@@ -3,7 +3,7 @@ const API_CONFIG = {
   // URL da API em desenvolvimento
   // NOTA: Use o IP da máquina (192.168.0.217) para testar em dispositivos iOS/Android
   // Use 'localhost' apenas se estiver testando no navegador web
-  development: 'http://192.168.0.217:5165/api',
+  development: 'http://172.20.10.2:5165/api',
   
   // URL da API em produção (ajustar quando fazer deploy)
   production: 'https://sua-api.com/api',
@@ -51,4 +51,13 @@ export const API_ENDPOINTS = {
   // Notificações
   NOTIFICATIONS_BY_RESPONSAVEL: (responsavelId: number | string) => `${API_BASE_URL}/notifications/${responsavelId}`,
   NOTIFICATION_MARK_READ: (id: number | string) => `${API_BASE_URL}/notifications/${id}/read`,
+  
+  // Chat/Mensagens
+  CHAT_CONVERSA: (userA: number | string, userB: number | string, take: number = 50, beforeId?: number) => {
+    const params = new URLSearchParams();
+    params.set('take', String(take));
+    if (beforeId != null) params.set('beforeId', String(beforeId));
+    return `${API_BASE_URL}/mensagens/conversa/${userA}/${userB}?${params.toString()}`;
+  },
+  CHAT_ENVIAR: `${API_BASE_URL}/mensagens`,
 };

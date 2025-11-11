@@ -13,7 +13,7 @@ namespace api.Models
         // Dados adicionais do perfil
         public DateTime? DataNascimento { get; set; }
         public int? Idade { get; set; }
-        public string? Genero { get; set; }
+        // public string? Genero { get; set; }
         public string? FotoPerfilUrl { get; set; }
         public string? PushToken { get; set; }
         

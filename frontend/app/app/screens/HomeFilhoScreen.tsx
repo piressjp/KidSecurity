@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions, FlatList, TextInput } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { HomeContent } from "../../components/Home/HomeContent";
 import { FilhoScreenType } from "../types/screens";
@@ -9,12 +9,19 @@ import { DeviceMonitoringService } from "../services/DeviceMonitoringService";
 import ProfileCardFilho from "../../components/Home/ui/ProfileCardFilho";
 import { API_ENDPOINTS } from "../../config/api";
 import { initRealtime } from "../config/realtime";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "../types";
 
 // Using the shared HomeContent component (frontend/app/components/Home/HomeContent)
 // which exposes a fixed set of menu buttons. We pass only setActiveScreen to it.
 
 export default function HomeFilhoScreen() {
   const [activeScreen, setActiveScreen] = useState<FilhoScreenType>("home");
+  const [messageText, setMessageText] = useState<string>("");
+  type ChatMessage = { id: number; conteudo: string; dataEnvio: string; remetenteId: number; destinatarioId: number; lida: boolean };
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatPartnerId, setChatPartnerId] = useState<number | null>(null); // responsável do filho
+  const [loadingChat, setLoadingChat] = useState(false);
   const [isFAQModalVisible, setIsFAQModalVisible] = useState(false);
   const [expandedFAQIndex, setExpandedFAQIndex] = useState<number | null>(null);
   const [isSOSConfirmVisible, setIsSOSConfirmVisible] = useState(false);
@@ -32,9 +39,11 @@ export default function HomeFilhoScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const drawerAnimation = useRef(new Animated.Value(-300)).current;
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { width, height } = useWindowDimensions();
   const realtimeRef = useRef<any>(null);
+  const chatScrollRef = useRef<ScrollView | null>(null);
+  const sortAsc = (a: ChatMessage, b: ChatMessage) => a.id - b.id;
 
   // Inicia o monitoramento do dispositivo (tempo de uso/bateria) ao entrar na tela do filho
   useEffect(() => {
@@ -65,7 +74,13 @@ export default function HomeFilhoScreen() {
           setUserName(userData.nome || userData.email || "Usuário");
           setUserEmail(userData.email || "");
           setUserIdade(userData.idade || null);
-          setUserGenero(userData.genero || "");
+          // genero não está no modelo atual
+          setUserGenero("");
+          // Definir responsável (chat partner) e carregar histórico
+          if (userData?.responsavelId) {
+            setChatPartnerId(userData.responsavelId);
+            await loadChatHistory(userData.responsavelId);
+          }
         }
       } catch (error) {
         console.error('Erro ao carregar dados do usuário:', error);
@@ -108,6 +123,34 @@ export default function HomeFilhoScreen() {
           },
         });
         realtimeRef.current = connection;
+
+        // Receber mensagens de chat em tempo real
+        connection.on('mensagemRecebida', (msg: ChatMessage) => {
+          if (!mounted) return;
+          // Garante que só adiciona mensagens onde o usuário atual participa (remetente ou destinatário)
+          const involvesMe = msg.remetenteId === auth.userId || msg.destinatarioId === auth.userId;
+          if (!involvesMe) return;
+          // Se ainda não temos o responsável definido, e a mensagem veio dele, definimos automaticamente
+          if (!chatPartnerId) {
+            const partnerCandidate = msg.remetenteId === auth.userId ? msg.destinatarioId : msg.remetenteId;
+            setChatPartnerId(partnerCandidate);
+          }
+          // Se já temos parceiro, só adiciona mensagens da conversa específica
+          if (chatPartnerId) {
+            const belongsToCurrentConversation = (
+              (msg.remetenteId === auth.userId && msg.destinatarioId === chatPartnerId) ||
+              (msg.remetenteId === chatPartnerId && msg.destinatarioId === auth.userId)
+            );
+            if (!belongsToCurrentConversation) return;
+          }
+          setMessages(prev => {
+            if (prev.some(m => m.id === msg.id)) return prev;
+            const next = [...prev, msg].sort(sortAsc);
+            // scroll depois que estado atualizar (microtask)
+            queueMicrotask(() => chatScrollRef.current?.scrollToEnd({ animated: true }));
+            return next;
+          });
+        });
       } catch (e) {
         console.warn('Falha ao conectar em tempo real (filho)', e);
       }
@@ -141,6 +184,75 @@ export default function HomeFilhoScreen() {
       }
     } catch (error) {
       console.error('Erro ao carregar atividades:', error);
+    }
+  };
+
+  // Chat: carregar histórico com responsável
+  const loadChatHistory = async (responsavelId: number) => {
+    setLoadingChat(true);
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+      const url = API_ENDPOINTS.CHAT_CONVERSA(auth.userId, responsavelId, 100);
+      const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${auth.token}` } });
+      if (resp.ok) {
+        const data = await resp.json();
+        const list: ChatMessage[] = Array.isArray(data) ? data : [];
+        setMessages(list.sort(sortAsc));
+        // scroll para fim após carregar histórico
+        setTimeout(() => chatScrollRef.current?.scrollToEnd({ animated: false }), 50);
+      }
+    } catch (e) {
+      console.warn('Falha ao carregar histórico de chat (filho)', e);
+    } finally {
+      setLoadingChat(false);
+    }
+  };
+
+  // Chat: enviar mensagem para o responsável
+  const sendChatMessage = async () => {
+    const text = messageText.trim();
+    if (!text) return;
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+      // Deriva parceiro caso ainda não tenha sido definido (a partir do histórico existente)
+      const derivedPartnerId = chatPartnerId ?? (() => {
+        const anyMsg = messages.find(m => m.remetenteId === auth.userId || m.destinatarioId === auth.userId);
+        if (!anyMsg) return null;
+        return anyMsg.remetenteId === auth.userId ? anyMsg.destinatarioId : anyMsg.remetenteId;
+      })();
+      if (!derivedPartnerId) {
+        Alert.alert('Atenção', 'Nenhum responsável vinculado. Faça a vinculação para enviar mensagens.');
+        return;
+      }
+      const resp = await fetch(API_ENDPOINTS.CHAT_ENVIAR, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${auth.token}`
+        },
+        body: JSON.stringify({
+          remetenteId: auth.userId,
+          destinatarioId: derivedPartnerId,
+          conteudo: text
+        })
+      });
+      if (!resp.ok) throw new Error('Falha ao enviar');
+      const saved = await resp.json();
+      setMessages(prev => {
+        if (prev.some(m => m.id === saved.id)) return prev;
+        const next = [...prev, saved].sort(sortAsc);
+        queueMicrotask(() => chatScrollRef.current?.scrollToEnd({ animated: true }));
+        return next;
+      });
+      setMessageText('');
+      if (!chatPartnerId) setChatPartnerId(derivedPartnerId);
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível enviar a mensagem');
+      console.error(e);
     }
   };
 
@@ -237,7 +349,7 @@ export default function HomeFilhoScreen() {
         },
         {
           text: "OK",
-          onPress: () => router.replace("/screens/SelectAccountScreen")
+          onPress: () => navigation.replace("SelectAccount")
         }
       ]
     );
@@ -431,7 +543,7 @@ export default function HomeFilhoScreen() {
     switch (activeScreen) {
       case "atividades":
         return (
-          <View style={{ flex: 1, backgroundColor: "#003366" }}>
+          <View style={{ flex: 1, backgroundColor: "#003366", marginTop: 0 }}>
             {/* Back Button */}
             <TouchableOpacity 
               onPress={() => handleScreenChange("home")}
@@ -657,15 +769,78 @@ export default function HomeFilhoScreen() {
           </View>
         );
       case "tarefas":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tarefas Pendentes</Text>;
+        return (
+          <View style={{ padding: 16 }}>
+            <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tarefas Pendentes</Text>
+          </View>
+        );
       case "conquistas":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Minhas Conquistas</Text>;
+        return (
+          <View style={{ padding: 16 }}>
+            <Text style={{ fontSize: 20, fontWeight: "bold" }}>Minhas Conquistas</Text>
+          </View>
+        );
     default:
       return (
-        <>
+        <View>
           <ProfileCardFilho />
           <HomeContent setActiveScreen={handleScreenChange} />
-        </>
+          {/* Chat - conversa com o responsável */}
+          <View>
+            <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Bate-Papo</Text>
+            <View style={{
+              backgroundColor: '#0b2d4d',
+              padding: 15,
+              margin: 15,
+              borderRadius: 15,
+            }}>
+              <ScrollView
+                ref={chatScrollRef}
+                style={{ maxHeight: 180 }}
+                contentContainerStyle={{ paddingHorizontal: 6 }}
+                onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
+              >
+                {loadingChat && <Text style={{ color: '#fff' }}>Carregando...</Text>}
+                {messages.map(item => {
+                  // filho vê mensagens do responsável como 'other'
+                  const authUserIdRef = null; // not needed for alignment; infer by ids relative to chatPartnerId
+                  const isMine = chatPartnerId ? item.remetenteId !== chatPartnerId : false;
+                  return (
+                    <View key={item.id} style={{ width: '100%', alignItems: isMine ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
+                      <View style={{
+                        backgroundColor: isMine ? '#2ecc71' : '#e9e9e9',
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        borderRadius: 14,
+                        maxWidth: '85%'
+                      }}>
+                        <Text style={{ color: isMine ? '#003366' : '#000' }}>{item.conteudo}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
+                <TextInput
+                  value={messageText}
+                  onChangeText={setMessageText}
+                  placeholder='Escreva uma mensagem...'
+                  placeholderTextColor='#666'
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#e9e9e9',
+                    paddingVertical: 8,
+                    paddingHorizontal: 14,
+                    borderRadius: 20,
+                  }}
+                />
+                <TouchableOpacity onPress={sendChatMessage} style={{ marginLeft: 8, backgroundColor: '#2ecc71', width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' }}>
+                  <Ionicons name='send' size={18} color='#fff' />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
       );
     }
   };

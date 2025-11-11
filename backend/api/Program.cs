@@ -13,11 +13,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi("v1");
 
 // Database em desenvolvimento
+// Garante um fallback estável para o caminho do SQLite, evitando bancos diferentes em tempo de execução vs CLI
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    // Usa o ContentRoot (pasta do projeto) para que CLI e runtime apontem para o mesmo arquivo app.db
+    var dbPath = Path.Combine(builder.Environment.ContentRootPath, "app.db");
+    connectionString = $"Data Source={dbPath}";
+}
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-        )
-    );
+    options.UseSqlite(connectionString)
+);
 
 // JWT Service
 builder.Services.AddScoped<JwtService>();

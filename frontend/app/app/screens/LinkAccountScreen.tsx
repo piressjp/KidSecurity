@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINTS } from '../../config/api';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types';
+import { useNavigation } from '@react-navigation/native';
 
 export default function LinkAccountScreen() {
-  const router = useRouter();
-  const params = useLocalSearchParams();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [loading, setLoading] = useState(false);
   const [responsavelId, setResponsavelId] = useState<number | null>(null);
 
@@ -21,13 +22,8 @@ export default function LinkAccountScreen() {
           setResponsavelId(auth.userId);
         } catch {}
       }
-      // fallback: se veio via params
-      if (params?.userId && !responsavelId) {
-        const parsed = Number(params.userId);
-        if (!isNaN(parsed)) setResponsavelId(parsed);
-      }
     })();
-  }, [params, responsavelId]);
+  }, []);
 
   const handleGenerateCode = async () => {
     setLoading(true);
@@ -81,8 +77,8 @@ export default function LinkAccountScreen() {
         accessibilityRole="button"
         accessibilityLabel="Voltar"
         style={styles.backButton}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        onPress={() => router.push('/screens/AccessAccountScreen')}
+        hitSlop={{ top: 40, bottom: 10, left: 20, right: 10 }}
+        onPress={() => navigation.navigate('AccessAccount')}
       >
         <Ionicons name="arrow-back" size={20} color="#0A3D4E" />
       </TouchableOpacity>

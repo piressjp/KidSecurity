@@ -16,7 +16,11 @@ namespace api.Services
 
         public string GenerateToken(int userId, string email, string accountType)
         {
-            var key = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key não configurada"));
+            // Usa valores de fallback em desenvolvimento para evitar falhas quando appsettings não estiver presente
+            var keyString = _configuration["Jwt:Key"] ?? "ChaveSuperSecretaParaDesenvolvimento123!@#";
+            var issuer = _configuration["Jwt:Issuer"] ?? "KidSecurityAPI";
+            var audience = _configuration["Jwt:Audience"] ?? "KidSecurityApp";
+            var key = Encoding.UTF8.GetBytes(keyString);
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(new[]
@@ -26,8 +30,8 @@ namespace api.Services
                     new Claim("AccountType", accountType)
                 }),
                 Expires = DateTime.UtcNow.AddHours(8),
-                Issuer = _configuration["Jwt:Issuer"],
-                Audience = _configuration["Jwt:Audience"],
+                Issuer = issuer,
+                Audience = audience,
                 SigningCredentials = new SigningCredentials(
                     new SymmetricSecurityKey(key),
                     SecurityAlgorithms.HmacSha256Signature

@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINTS } from '../../config/api';
+import { RootStackParamList } from '../types';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 
 export default function AccessAccountScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   type Child = { id: number; nome: string; email: string };
   const [children, setChildren] = useState<Child[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,7 +18,7 @@ export default function AccessAccountScreen() {
       try {
         const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
         if (!authRaw) {
-          router.replace('/screens/LoginResponsavel');
+          navigation.replace('LoginResponsavel');
           return;
         }
         const auth = JSON.parse(authRaw) as { token?: string; userId: number; accountType?: string };
@@ -54,19 +56,19 @@ export default function AccessAccountScreen() {
         setLoading(false);
       }
     })();
-  }, [router]);
+  }, [navigation]);
   return (
     <View style={styles.container}>
       {/* Botão Voltar */}
-      <TouchableOpacity
+      {/* <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Voltar"
         style={styles.backButton}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        onPress={() => router.push('/screens/LoginResponsavel')}
+        onPress={() => navigation.navigate('LoginResponsavel')}
       >
         <Ionicons name="arrow-back" size={20} color="#0A3D4E" />
-      </TouchableOpacity>
+      </TouchableOpacity> */}
       {/* Logo */}
       <View style={styles.logoContainer}>
         <Image source={require('../../assets/logo-kidsecurity.png')} style={styles.logo} />
@@ -91,7 +93,7 @@ export default function AccessAccountScreen() {
                 onPress={async () => {
                   try {
                     await AsyncStorage.setItem('@kidsecurity:selectedChild', JSON.stringify(c));
-                    router.push('/screens/HomeResponsavelScreen');
+                    navigation.navigate('HomeResponsavel');
                   } catch (e) {
                     console.error(e);
                     Alert.alert('Erro', 'Não foi possível selecionar a conta.');
@@ -105,7 +107,7 @@ export default function AccessAccountScreen() {
 
       {/* Rodapé com botão fixado na parte de baixo */}
       <View style={styles.footer}>
-        <AddAccountButton onPress={() => router.push('/screens/LinkAccountScreen')} />
+        <AddAccountButton onPress={() => navigation.navigate('LinkAccount')} />
       </View>
     </View>
   );
