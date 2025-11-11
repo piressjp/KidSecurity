@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, PanResponder, useWindowDimensions, FlatList, TextInput } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, useWindowDimensions, FlatList, TextInput } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -11,6 +11,10 @@ import { API_ENDPOINTS } from "../../config/api";
 import { initRealtime } from "../config/realtime";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types";
+import ChatPanel, { ChatMessage as ChatMessageType } from "../components/Chat/ChatPanel";
+import HeaderBar from "../components/Layout/HeaderBar";
+import FooterNav from "../components/Layout/FooterNav";
+import SOSButton from "../components/SOS/SOSButton";
 
 // Using the shared HomeContent component (frontend/app/components/Home/HomeContent)
 // which exposes a fixed set of menu buttons. We pass only setActiveScreen to it.
@@ -18,7 +22,7 @@ import { RootStackParamList } from "../types";
 export default function HomeFilhoScreen() {
   const [activeScreen, setActiveScreen] = useState<FilhoScreenType>("home");
   const [messageText, setMessageText] = useState<string>("");
-  type ChatMessage = { id: number; conteudo: string; dataEnvio: string; remetenteId: number; destinatarioId: number; lida: boolean };
+  type ChatMessage = ChatMessageType;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatPartnerId, setChatPartnerId] = useState<number | null>(null); // responsável do filho
   const [loadingChat, setLoadingChat] = useState(false);
@@ -306,32 +310,7 @@ export default function HomeFilhoScreen() {
     }
   };
 
-  // SOS draggable button setup
-  const initialX = Math.max(20, width - 100);
-  const initialY = Math.max(120, height - 280);
-  const pan = useRef(new Animated.ValueXY({ x: initialX, y: initialY })).current;
-  const wasDraggingRef = useRef(false);
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dx) > 2 || Math.abs(gestureState.dy) > 2,
-      onPanResponderGrant: () => {
-        wasDraggingRef.current = false;
-        pan.setOffset({ x: (pan as any).x.__getValue(), y: (pan as any).y.__getValue() });
-        pan.setValue({ x: 0, y: 0 });
-      },
-      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], { useNativeDriver: false }),
-      onPanResponderRelease: (_, gesture) => {
-        pan.flattenOffset();
-        const moved = Math.abs(gesture.dx) + Math.abs(gesture.dy) > 6;
-        if (!moved) {
-          // Treat as tap -> open custom confirmation modal (does not close on Confirm)
-          setIsSOSConfirmVisible(true);
-        }
-      },
-    })
-  ).current;
+  // SOS button now componentized; old panResponder removed
 
     // accept any because shared HomeContent may call values outside FilhoScreenType
     const handleScreenChange = (screen: any) => {
@@ -786,60 +765,15 @@ export default function HomeFilhoScreen() {
           <ProfileCardFilho />
           <HomeContent setActiveScreen={handleScreenChange} />
           {/* Chat - conversa com o responsável */}
-          <View>
-            <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Bate-Papo</Text>
-            <View style={{
-              backgroundColor: '#0b2d4d',
-              padding: 15,
-              margin: 15,
-              borderRadius: 15,
-            }}>
-              <ScrollView
-                ref={chatScrollRef}
-                style={{ maxHeight: 180 }}
-                contentContainerStyle={{ paddingHorizontal: 6 }}
-                onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
-              >
-                {loadingChat && <Text style={{ color: '#fff' }}>Carregando...</Text>}
-                {messages.map(item => {
-                  // filho vê mensagens do responsável como 'other'
-                  const authUserIdRef = null; // not needed for alignment; infer by ids relative to chatPartnerId
-                  const isMine = chatPartnerId ? item.remetenteId !== chatPartnerId : false;
-                  return (
-                    <View key={item.id} style={{ width: '100%', alignItems: isMine ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
-                      <View style={{
-                        backgroundColor: isMine ? '#2ecc71' : '#e9e9e9',
-                        paddingHorizontal: 12,
-                        paddingVertical: 10,
-                        borderRadius: 14,
-                        maxWidth: '85%'
-                      }}>
-                        <Text style={{ color: isMine ? '#003366' : '#000' }}>{item.conteudo}</Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-                <TextInput
-                  value={messageText}
-                  onChangeText={setMessageText}
-                  placeholder='Escreva uma mensagem...'
-                  placeholderTextColor='#666'
-                  style={{
-                    flex: 1,
-                    backgroundColor: '#e9e9e9',
-                    paddingVertical: 8,
-                    paddingHorizontal: 14,
-                    borderRadius: 20,
-                  }}
-                />
-                <TouchableOpacity onPress={sendChatMessage} style={{ marginLeft: 8, backgroundColor: '#2ecc71', width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' }}>
-                  <Ionicons name='send' size={18} color='#fff' />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
+          <ChatPanel
+            messages={messages}
+            messageText={messageText}
+            onChangeMessageText={setMessageText}
+            onSend={sendChatMessage}
+            loading={loadingChat}
+            scrollRef={chatScrollRef}
+            determineIsMine={(m) => (chatPartnerId ? m.remetenteId !== chatPartnerId : false)}
+          />
         </View>
       );
     }
@@ -852,27 +786,12 @@ export default function HomeFilhoScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#f5f5f5" }}>
-          {/* Header */}
-          <View style={{ backgroundColor: "#003366", flexDirection: "row", justifyContent: "space-between", padding: 15, alignItems: "center", position: "relative" }}>
-            {/* left button */}
-            <TouchableOpacity onPress={toggleDrawer}>
-              <Ionicons name="list-circle-outline" size={38} color="#fff" />
-            </TouchableOpacity>
-    
-            {/* centered title - absolute so it stays visually centered regardless of left/right content */}
-            <View style={{ position: "absolute", left: 0, right: 0, alignItems: "center" }}>
-              <View style={{ backgroundColor: "#2ecc71", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
-                <Text style={{ color: "#003366", fontSize: 10, fontWeight: "600" }}>CONTA FILHO(A)</Text>
-              </View>
-            </View>
-    
-            {/* right icons (kept as-is) */}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <TouchableOpacity onPress={handleLogout}>
-                <Ionicons name="log-out-outline" size={35} color="#fff" />
-              </TouchableOpacity>
-            </View>
-          </View>
+      {/* Header */}
+      <HeaderBar
+        titleBadge="CONTA FILHO(A)"
+        onToggleDrawer={toggleDrawer}
+        onLogout={handleLogout}
+      />
 
       {/* Conteúdo da Tela com KeyboardAvoidingView */}
       <KeyboardAvoidingView 
@@ -889,38 +808,7 @@ export default function HomeFilhoScreen() {
       </KeyboardAvoidingView>
 
       {/* Footer Navigation */}
-      <View style={{
-        position: 'absolute',
-        bottom: 20,
-        left: 20,
-        right: 20,
-        backgroundColor: '#003366',
-        borderRadius: 25,
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        paddingVertical: 12,
-        paddingHorizontal: 20,
-        elevation: 5,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-      }}>
-        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleHelp}>
-          <Ionicons name="help-circle-outline" size={24} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Ajuda</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleInfo}>
-          <Ionicons name="information-circle-outline" size={24} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Info</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={{ alignItems: 'center' }}>
-          <Ionicons name="settings-outline" size={24} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Config</Text>
-        </TouchableOpacity>
-      </View>
+      <FooterNav onHelp={handleHelp} onInfo={handleInfo} onSettings={() => {}} />
 
       {/* FAQ Modal */}
       <Modal
@@ -1061,34 +949,7 @@ export default function HomeFilhoScreen() {
       </Modal>
 
       {/* Floating SOS Button (Draggable) */}
-      <Animated.View
-        {...panResponder.panHandlers}
-        style={[
-          {
-            position: 'absolute',
-            zIndex: 100,
-            elevation: 8,
-          },
-          { transform: pan.getTranslateTransform() },
-        ]}
-      >
-        <View
-          style={{
-            width: 70,
-            height: 70,
-            borderRadius: 35,
-            backgroundColor: '#ef4444',
-            justifyContent: 'center',
-            alignItems: 'center',
-            shadowColor: '#000',
-            shadowOpacity: 0.25,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: 2 },
-          }}
-        >
-          <Ionicons name="notifications" size={34} color="#fff" />
-        </View>
-      </Animated.View>
+      <SOSButton initialX={Math.max(20, width - 100)} initialY={Math.max(120, height - 280)} onPress={() => setIsSOSConfirmVisible(true)} />
 
       {/* Drawer Lateral */}
       {isDrawerOpen && (

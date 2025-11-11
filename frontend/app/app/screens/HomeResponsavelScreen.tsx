@@ -8,6 +8,9 @@ import { ResponsavelScreenType, FilhoScreenType } from "../types/screens";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_ENDPOINTS } from "../../config/api";
 import { initRealtime } from "../config/realtime";
+import ChatPanel from "../components/Chat/ChatPanel";
+import HeaderBar from "../components/Layout/HeaderBar";
+import FooterNav from "../components/Layout/FooterNav";
 // Chat endpoints will be accessed through API_ENDPOINTS alias already imported as API_ENDPOINTS
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
@@ -933,59 +936,15 @@ export default function HomeResponsavelScreen() {
   );
 
   const renderChat = () => (
-    <View>
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Bate-Papo</Text>
-      <View style={{
-        backgroundColor: '#0b2d4d',
-        padding: 15,
-        margin: 15,
-        borderRadius: 15,
-      }}>
-        <ScrollView
-          ref={chatScrollRef}
-          style={{ maxHeight: 180 }}
-          contentContainerStyle={{ paddingHorizontal: 6 }}
-          onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
-        >
-          {loadingChat && <Text style={{ color: '#fff' }}>Carregando...</Text>}
-          {messages.map(item => {
-            const isMine = selectedChild && item.remetenteId === selectedChild.id ? false : true; // responsável sees child's messages as 'other'
-            const conteudo = item.conteudo;
-            return (
-              <View key={item.id} style={{ width: '100%', alignItems: isMine ? 'flex-end' : 'flex-start', marginVertical: 6 }}>
-                <View style={{
-                  backgroundColor: isMine ? '#2ecc71' : '#e9e9e9',
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  borderRadius: 14,
-                  maxWidth: '85%'
-                }}>
-                  <Text style={{ color: isMine ? '#003366' : '#000' }}>{conteudo}</Text>
-                </View>
-              </View>
-            );
-          })}
-        </ScrollView>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-          <TextInput
-            value={messageText}
-            onChangeText={setMessageText}
-            placeholder='Escreva uma mensagem...'
-            placeholderTextColor='#666'
-            style={{
-              flex: 1,
-              backgroundColor: '#e9e9e9',
-              paddingVertical: 8,
-              paddingHorizontal: 14,
-              borderRadius: 20,
-            }}
-          />
-          <TouchableOpacity onPress={sendChatMessage} style={{ marginLeft: 8, backgroundColor: '#2ecc71', width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' }}>
-            <Ionicons name='send' size={18} color='#fff' />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
+    <ChatPanel
+      messages={messages}
+      messageText={messageText}
+      onChangeMessageText={setMessageText}
+      onSend={sendChatMessage}
+      loading={loadingChat}
+      scrollRef={chatScrollRef}
+      determineIsMine={(m) => (selectedChild ? m.remetenteId !== selectedChild.id : true)}
+    />
   );
 
   const renderMyApps = () => (
@@ -1610,29 +1569,16 @@ case "atividades":
   return (
     <View style={{ flex: 1, backgroundColor: "#f5f5f5", top: Platform.OS === 'ios' ? 40 : 0 }}>
       {/* Header */}
-      <View style={{ backgroundColor: "#003366", flexDirection: "row", justifyContent: "space-between", padding: 15, alignItems: "center", position: "relative" }}>
-        {/* left button */}
-        <TouchableOpacity onPress={toggleDrawer}>
-          <Ionicons name="list-circle-outline" size={38} color="#fff" />
-        </TouchableOpacity>
-
-        {/* centered title - absolute so it stays visually centered regardless of left/right content */}
-        <View style={{ position: "absolute", left: 0, right: 0, alignItems: "center" }}>
-          <View style={{ backgroundColor: "#2ecc71", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
-            <Text style={{ color: "#003366", fontSize: 10, fontWeight: "600" }}>CONTA RESPONSÁVEL</Text>
-          </View>
-        </View>
-
-        {/* right icons (kept as-is) */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <HeaderBar
+        titleBadge="CONTA RESPONSÁVEL"
+        onToggleDrawer={toggleDrawer}
+        onLogout={handleLogout}
+        rightExtras={(
           <TouchableOpacity onPress={() => navigation.navigate('AccessAccount')}>
             <Ionicons name="person-circle-outline" size={35} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={35} color="#fff" />
-          </TouchableOpacity>
-        </View>
-      </View>
+        )}
+      />
 
       {/* Conteúdo da Tela com KeyboardAvoidingView */}
       <KeyboardAvoidingView 
@@ -1644,38 +1590,7 @@ case "atividades":
       </KeyboardAvoidingView>
 
       {/* Footer Navigation */}
-      <View style={{
-        position: 'absolute',
-        bottom: 20,
-        left: 20,
-        right: 20,
-        backgroundColor: '#003366',
-        borderRadius: 25,
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        paddingVertical: 12,
-        paddingHorizontal: 20,
-        elevation: 5,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-      }}>
-        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleHelp}>
-          <Ionicons name="help-circle-outline" size={24} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Ajuda</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={{ alignItems: 'center' }} onPress={handleInfo}>
-          <Ionicons name="information-circle-outline" size={24} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Info</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={{ alignItems: 'center' }}>
-          <Ionicons name="settings-outline" size={24} color="#fff" />
-          <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Config</Text>
-        </TouchableOpacity>
-      </View>
+      <FooterNav onHelp={handleHelp} onInfo={handleInfo} onSettings={() => {}} />
 
       {/* FAQ Modal */}
       <Modal
