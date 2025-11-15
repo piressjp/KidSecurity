@@ -1,0 +1,31 @@
+﻿{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "preview": {
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://192.168.0.160:5165/api",
+        "GOOGLE_MAPS_API_KEY": "@GOOGLE_MAPS_API_KEY"
+      }
+    },
+    "production": {
+      "android": {
+        "buildType":  "app-bundle"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

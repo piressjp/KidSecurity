@@ -1,16 +1,18 @@
 // API unified configuration (merged duplicate api.ts files)
+// Tip: You can override the base URL at runtime using EXPO_PUBLIC_API_URL
+// e.g., set EXPO_PUBLIC_API_URL=http://192.168.0.123:5165/api before starting the app/build
 const API_CONFIG = {
   // Development base (adjust IP to your machine for device testing)
   development: 'http://192.168.0.160:5165/api',
   // Production base (placeholder – change when deploying)
-  production: 'https://sua-api.com/api',
+  production: 'http://192.168.0.160:5165/api',
 };
 
 const isDevelopment = __DEV__;
 
-export const API_BASE_URL = isDevelopment
-  ? API_CONFIG.development
-  : API_CONFIG.production;
+const RUNTIME_API = (process.env as any)?.EXPO_PUBLIC_API_URL as string | 'http://192.168.0.160:5165/api';
+export const API_BASE_URL = RUNTIME_API
+  ?? (isDevelopment ? API_CONFIG.development : API_CONFIG.production);
 
 // Derive hub base from API (ensures single source of truth)
 export const HUB_BASE = API_BASE_URL.replace(/\/api$/, '');
@@ -50,9 +52,14 @@ export const API_ENDPOINTS = {
   UPDATE_PROFILE_PHOTO: (userId: number | string) => `${API_BASE_URL}/users/${userId}/profile-photo`,
   UPLOAD_PROFILE_PHOTO: (userId: number | string) => `${API_BASE_URL}/users/${userId}/upload-photo`,
 
+  // Location / Localização
+  CHILD_LOCATION: (childId: number | string) => `${API_BASE_URL}/users/${childId}/location`,
+  UPDATE_CHILD_LOCATION: (childId: number | string) => `${API_BASE_URL}/users/${childId}/location`,
+
   // Notifications
   NOTIFICATIONS_BY_RESPONSAVEL: (responsavelId: number | string) => `${API_BASE_URL}/notifications/${responsavelId}`,
   NOTIFICATION_MARK_READ: (id: number | string) => `${API_BASE_URL}/notifications/${id}/read`,
+  SEND_SOS: `${API_BASE_URL}/notifications/sos`,
 
   // Chat / Mensagens
   CHAT_CONVERSA: (userA: number | string, userB: number | string, take: number = 50, beforeId?: number) => {

@@ -63,7 +63,7 @@ export class DeviceMonitoringService {
         // módulo não instalado; mantém fallback
       }
 
-      // Enviar para o backend
+      // Enviar status do dispositivo para o backend
       const response = await fetch(API_ENDPOINTS.UPDATE_DEVICE_STATUS(userId), {
         method: 'POST',
         headers: {
@@ -80,6 +80,38 @@ export class DeviceMonitoringService {
         console.log('Status do dispositivo atualizado com sucesso');
       } else {
         console.warn('Falha ao atualizar status:', response.status);
+      }
+
+      // Tenta enviar localização atual (se módulo estiver disponível e permissão concedida)
+      try {
+        // import dinâmico para evitar erro quando não instalado em builds sem localização
+        const Location: any = await import('expo-' + 'location');
+        if (Location?.getForegroundPermissionsAsync && Location?.requestForegroundPermissionsAsync && Location?.getCurrentPositionAsync) {
+          let perm = await Location.getForegroundPermissionsAsync();
+          if (!perm || perm.status !== 'granted') {
+            perm = await Location.requestForegroundPermissionsAsync();
+          }
+          if (perm && perm.status === 'granted') {
+            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            const lat = position?.coords?.latitude;
+            const lon = position?.coords?.longitude;
+            if (typeof lat === 'number' && typeof lon === 'number') {
+              const locResp = await fetch(API_ENDPOINTS.UPDATE_CHILD_LOCATION(userId), {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({ Latitude: lat, Longitude: lon }),
+              });
+              if (!locResp.ok) {
+                console.warn('Falha ao atualizar localização:', locResp.status);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        // Módulo de localização ausente ou erro — ignora silenciosamente
       }
     } catch (error) {
       console.error('Erro ao enviar atualização de status:', error);

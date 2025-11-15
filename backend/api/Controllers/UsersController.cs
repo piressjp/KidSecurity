@@ -4,6 +4,8 @@ using api.Data;
 using api.Models;
 using Microsoft.AspNetCore.Authorization;
 using api.Services;
+using api.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using BCrypt.Net;
 
 namespace api.Controllers
@@ -16,12 +18,14 @@ namespace api.Controllers
         private readonly AppDbContext _context;
         private readonly IWebHostEnvironment _env;
         private readonly PushNotificationService _push;
+        private readonly IHubContext<RealtimeHub> _hub;
 
-        public UsersController(AppDbContext context, IWebHostEnvironment env, PushNotificationService push)
+        public UsersController(AppDbContext context, IWebHostEnvironment env, PushNotificationService push, IHubContext<RealtimeHub> hub)
         {
             _context = context;
             _env = env;
             _push = push;
+            _hub = hub;
         }
 
         // GET: api/users/{id}
@@ -122,6 +126,80 @@ namespace api.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Status atualizado com sucesso." });
+        }
+
+        // GET: api/users/{id}/location
+        [HttpGet("{id}/location")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetLocation(int id)
+        {
+            var user = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == id)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.Latitude,
+                    u.Longitude,
+                    u.LocationUpdatedAt
+                })
+                .FirstOrDefaultAsync();
+
+            if (user == null)
+                return NotFound(new { message = "Usuário não encontrado." });
+
+            if (user.Latitude == null || user.Longitude == null)
+                return NotFound(new { message = "Localização indisponível." });
+
+            return Ok(new
+            {
+                id = user.Id,
+                latitude = user.Latitude,
+                longitude = user.Longitude,
+                locationUpdatedAt = user.LocationUpdatedAt
+            });
+        }
+
+        public class UpdateLocationRequest
+        {
+            public double Latitude { get; set; }
+            public double Longitude { get; set; }
+        }
+
+        // POST: api/users/{id}/location
+        [HttpPost("{id}/location")]
+        public async Task<IActionResult> UpdateLocation(int id, [FromBody] UpdateLocationRequest request)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+            if (user == null)
+                return NotFound(new { message = "Usuário não encontrado." });
+
+            if (user.AccountType != "filho")
+                return BadRequest(new { message = "Apenas contas filho podem atualizar localização." });
+
+            // validação simples de faixa
+            if (request.Latitude < -90 || request.Latitude > 90 || request.Longitude < -180 || request.Longitude > 180)
+                return BadRequest(new { message = "Coordenadas inválidas." });
+
+            user.Latitude = request.Latitude;
+            user.Longitude = request.Longitude;
+            user.LocationUpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            // Broadcast para o responsável vinculado, se houver
+            if (user.ResponsavelId.HasValue)
+            {
+                await _hub.Clients.Group($"user:{user.ResponsavelId.Value}").SendAsync("locationUpdated", new
+                {
+                    childId = user.Id,
+                    latitude = user.Latitude,
+                    longitude = user.Longitude,
+                    ts = user.LocationUpdatedAt
+                });
+            }
+
+            return Ok(new { message = "Localização atualizada com sucesso." });
         }
 
         // PUT: api/users/{id}/profile-photo

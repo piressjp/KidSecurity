@@ -21,6 +21,11 @@ namespace api.Models
         public int TempoUsoHoje { get; set; } = 0; // em minutos
         public int BateriaNivel { get; set; } = 100; // percentual 0-100
         public DateTime? UltimaAtualizacao { get; set; }
+
+        // Localização atual do filho
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public DateTime? LocationUpdatedAt { get; set; }
         
         // Relacionamento: Se é responsável, pode ter vários filhos
         public int? ResponsavelId { get; set; }

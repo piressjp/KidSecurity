@@ -44,6 +44,9 @@ export default function HomeFilhoScreen() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // Estado para envio de SOS
+  const [sosSending, setSosSending] = useState(false);
+  const [sosCooldownUntil, setSosCooldownUntil] = useState<Date | null>(null);
   const drawerAnimation = useRef(new Animated.Value(-300)).current;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { width, height } = useWindowDimensions();
@@ -475,6 +478,44 @@ export default function HomeFilhoScreen() {
 
   const toggleFAQ = (index: number) => {
     setExpandedFAQIndex(expandedFAQIndex === index ? null : index);
+  };
+
+  // Enviar solicitação SOS ao backend (notifica responsável)
+  const sendSOSRequest = async () => {
+    if (sosSending) return; // evita duplo clique
+    if (sosCooldownUntil && sosCooldownUntil > new Date()) {
+      const remainingMs = sosCooldownUntil.getTime() - Date.now();
+      const remainingSec = Math.ceil(remainingMs / 1000);
+      Alert.alert('Aguarde', `Você já enviou um SOS. Tente novamente em ${remainingSec}s.`);
+      return;
+    }
+    setSosSending(true);
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) throw new Error('Auth não encontrado');
+      const auth = JSON.parse(authRaw) as { token?: string };
+      const resp = await fetch(API_ENDPOINTS.SEND_SOS, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${auth.token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      if (!resp.ok) {
+        let msg = 'Falha ao enviar SOS.';
+        try { const txt = await resp.text(); if (txt) msg = txt; } catch {}
+        Alert.alert('Erro', msg);
+      } else {
+        setSosCooldownUntil(new Date(Date.now() + 120000)); // 2 min de cooldown
+        Alert.alert('SOS enviado', 'Seu responsável foi notificado.');
+        setIsSOSConfirmVisible(false);
+      }
+    } catch (e) {
+      console.error('Erro ao enviar SOS', e);
+      Alert.alert('Erro', 'Não foi possível enviar o SOS.');
+    } finally {
+      setSosSending(false);
+    }
   };
 
   const faqData = [
@@ -929,15 +970,17 @@ export default function HomeFilhoScreen() {
               <TouchableOpacity
                 style={{ flex: 1, backgroundColor: '#e5e7eb', paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}
                 onPress={() => setIsSOSConfirmVisible(false)}
+                disabled={sosSending}
               >
                 <Text style={{ color: '#111827', fontWeight: '600' }}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={{ flex: 1, backgroundColor: '#ef4444', paddingVertical: 12, borderRadius: 10, alignItems: 'center' }}
-                onPress={() => { /* clicável mas não fecha */ }}
+                style={{ flex: 1, backgroundColor: '#ef4444', paddingVertical: 12, borderRadius: 10, alignItems: 'center', opacity: sosSending ? 0.7 : 1 }}
+                onPress={sendSOSRequest}
                 activeOpacity={0.8}
+                disabled={sosSending}
               >
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Confirmar</Text>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{sosSending ? 'Enviando...' : 'Enviar SOS'}</Text>
               </TouchableOpacity>
             </View>
           </View>

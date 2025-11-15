@@ -51,12 +51,16 @@ export default function HomeResponsavelScreen() {
   const navigation = useNavigation<any>();
   const realtimeRef = useRef<any>(null);
   const chatScrollRef = useRef<ScrollView | null>(null);
+  const mapRef = useRef<any>(null);
   const sortAsc = (a: ChatMessage, b: ChatMessage) => a.id - b.id;
+  const selectedChildIdRef = useRef<number | null>(null);
   
   type ChatMessage = { id: number; conteudo: string; dataEnvio: string; remetenteId: number; destinatarioId: number; lida: boolean };
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatPartnerId, setChatPartnerId] = useState<number | null>(null); // filho selecionado para chat
   const [loadingChat, setLoadingChat] = useState(false);
+  const [childLocation, setChildLocation] = useState<{ latitude: number; longitude: number; ts?: string } | null>(null);
+  const [loadingLocation, setLoadingLocation] = useState(false);
 
   // Carregar histórico do chat (escopo do componente para ser reutilizado em efeitos e UI)
   const loadChatHistory = async (filhoId: number) => {
@@ -182,11 +186,51 @@ export default function HomeResponsavelScreen() {
       }
 
       // Listener para tratar payloads
-      subscription = Notifications.addNotificationReceivedListener((notification) => {
+      subscription = Notifications.addNotificationReceivedListener(async (notification) => {
         const data = notification.request.content.data as any;
         const type = data?.type;
         if (type === 'battery_low') {
           Alert.alert('Atenção', notification.request.content.body || 'Bateria baixa');
+        }
+        if (type === 'sos') {
+          const childId = data?.childId;
+          Alert.alert(
+            'SOS recebido',
+            notification.request.content.body || 'Seu filho(a) enviou um alerta de SOS.',
+            [
+              { text: 'Fechar', style: 'cancel' },
+              {
+                text: 'Abrir conversa',
+                onPress: async () => {
+                  try {
+                    if (!childId) return;
+                    // opcional: buscar dados do filho e persistir seleção
+                    try {
+                      const res = await fetch(API_ENDPOINTS.USER_BY_ID(childId));
+                      if (res.ok) {
+                        const child = await res.json();
+                        await AsyncStorage.setItem(
+                          '@kidsecurity:selectedChild',
+                          JSON.stringify({ id: child.id, nome: child.nome, email: child.email })
+                        );
+                      } else {
+                        await AsyncStorage.setItem(
+                          '@kidsecurity:selectedChild',
+                          JSON.stringify({ id: childId })
+                        );
+                      }
+                    } catch {
+                      await AsyncStorage.setItem(
+                        '@kidsecurity:selectedChild',
+                        JSON.stringify({ id: childId })
+                      );
+                    }
+                    setActiveScreen('home' as any);
+                  } catch {}
+                }
+              }
+            ]
+          );
         }
       });
     })();
@@ -218,6 +262,21 @@ export default function HomeResponsavelScreen() {
           onAtividadeDeletada: () => { if (mounted) loadActivities(); },
           onLembreteAtualizado: () => { if (mounted) loadReminders(); },
           onLembreteDeletado: () => { if (mounted) loadReminders(); },
+          onLocationUpdated: (p) => {
+            // Atualiza apenas se é o filho selecionado
+            if (!mounted) return;
+            if (selectedChildIdRef.current && p.childId === selectedChildIdRef.current) {
+              setChildLocation({ latitude: p.latitude, longitude: p.longitude, ts: p.ts });
+              try {
+                mapRef.current?.animateToRegion({
+                  latitude: p.latitude,
+                  longitude: p.longitude,
+                  latitudeDelta: 0.01,
+                  longitudeDelta: 0.01,
+                }, 350);
+              } catch {}
+            }
+          },
         });
         // Mensagens recebidas (filtrar pela conversa com o filho selecionado)
         connection.on('mensagemRecebida', (msg: ChatMessage) => {
@@ -264,6 +323,8 @@ export default function HomeResponsavelScreen() {
             // Troca de conversa: limpa lista e carrega histórico do filho selecionado
             setMessages([]);
             loadChatHistory(child.id).catch(()=>{});
+            // Carregar localização atual do filho selecionado
+            fetchChildLocation(child.id).catch(()=>{});
         }
       } catch (error) {
         console.error('Erro ao carregar filho selecionado:', error);
@@ -272,6 +333,55 @@ export default function HomeResponsavelScreen() {
 
     loadSelectedChild();
   }, []);
+
+  // Atualiza localização quando o filho selecionado mudar (ex.: vindo de outra tela)
+  useEffect(() => {
+    if (selectedChild?.id) {
+      selectedChildIdRef.current = selectedChild.id;
+      fetchChildLocation(selectedChild.id).catch(()=>{});
+    }
+  }, [selectedChild?.id]);
+
+  // Polling simples da localização a cada 20s
+  useEffect(() => {
+    let timer: any;
+    (async () => {
+      const childRaw = await AsyncStorage.getItem('@kidsecurity:selectedChild');
+      const current = childRaw ? JSON.parse(childRaw) : null;
+      if (!current?.id) return;
+      // primeira carga imediata já é feita por outros efeitos; aqui só agenda
+      timer = setInterval(() => {
+        fetchChildLocation(current.id).catch(()=>{});
+      }, 20000);
+    })();
+    return () => timer && clearInterval(timer);
+  }, []);
+
+  // Busca a localização atual do backend
+  const fetchChildLocation = async (childId: number) => {
+    try {
+      setLoadingLocation(true);
+      const resp = await fetch(API_ENDPOINTS.CHILD_LOCATION(childId));
+      if (!resp.ok) return; // silencioso
+      const data = await resp.json();
+      if (data && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+        setChildLocation({ latitude: data.latitude, longitude: data.longitude, ts: data.locationUpdatedAt });
+        // centraliza no novo ponto
+        try {
+          mapRef.current?.animateToRegion({
+            latitude: data.latitude,
+            longitude: data.longitude,
+            latitudeDelta: 0.01,
+            longitudeDelta: 0.01,
+          }, 500);
+        } catch {}
+      }
+    } catch (e) {
+      // silencioso para não poluir a UI
+    } finally {
+      setLoadingLocation(false);
+    }
+  };
 
   const loadActivities = async () => {
     try {
@@ -736,10 +846,12 @@ export default function HomeResponsavelScreen() {
       );
     }
 
-    // Native platforms: require react-native-maps dynamically
-    const Maps = require('react-native-maps');
-    const MapViewNative = Maps.default;
-    const MarkerNative = Maps.Marker;
+  // Native platforms: require react-native-maps dynamically
+  const Maps = require('react-native-maps');
+  const MapViewNative = Maps.default;
+  const MarkerNative = Maps.Marker;
+  const latitude = childLocation?.latitude ?? -18.9127;
+  const longitude = childLocation?.longitude ?? -48.2755;
 
     return (
       <View>
@@ -759,18 +871,19 @@ export default function HomeResponsavelScreen() {
           shadowRadius: 3.84,
         }}>
           <MapViewNative
+            ref={mapRef}
             style={{ flex: 1 }}
             initialRegion={{
-              latitude: -18.9127,
-              longitude: -48.2755,
+              latitude,
+              longitude,
               latitudeDelta: 0.01,
               longitudeDelta: 0.01,
             }}
           >
             <MarkerNative
-              coordinate={{ latitude: -18.9127, longitude: -48.2755 }}
+              coordinate={{ latitude, longitude }}
               title="Localização do Filho"
-              description="Último local registrado"
+              description={childLocation?.ts ? `Atualizado: ${new Date(childLocation.ts).toLocaleTimeString()}` : "Sem atualização recente"}
             >
               <View style={{
                 backgroundColor: '#003366',
@@ -783,6 +896,14 @@ export default function HomeResponsavelScreen() {
               </View>
             </MarkerNative>
           </MapViewNative>
+          {/* Botão atualizar manualmente */}
+          <TouchableOpacity
+            onPress={() => selectedChild?.id && fetchChildLocation(selectedChild.id)}
+            style={{ position: 'absolute', right: 10, top: 10, backgroundColor: '#003366', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+            disabled={loadingLocation}
+          >
+            <Text style={{ color: '#fff', fontSize: 12 }}>{loadingLocation ? 'Atualizando...' : 'Atualizar'}</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
