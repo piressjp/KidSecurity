@@ -60,6 +60,7 @@ export default function HomeResponsavelScreen() {
   const [chatPartnerId, setChatPartnerId] = useState<number | null>(null); // filho selecionado para chat
   const [loadingChat, setLoadingChat] = useState(false);
   const [childLocation, setChildLocation] = useState<{ latitude: number; longitude: number; ts?: string } | null>(null);
+  const [mapRegion, setMapRegion] = useState<{ latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number } | null>(null);
   const [loadingLocation, setLoadingLocation] = useState(false);
 
   // Carregar histórico do chat (escopo do componente para ser reutilizado em efeitos e UI)
@@ -267,6 +268,12 @@ export default function HomeResponsavelScreen() {
             if (!mounted) return;
             if (selectedChildIdRef.current && p.childId === selectedChildIdRef.current) {
               setChildLocation({ latitude: p.latitude, longitude: p.longitude, ts: p.ts });
+              setMapRegion({
+                latitude: p.latitude,
+                longitude: p.longitude,
+                latitudeDelta: 0.01,
+                longitudeDelta: 0.01,
+              });
               try {
                 mapRef.current?.animateToRegion({
                   latitude: p.latitude,
@@ -365,12 +372,14 @@ export default function HomeResponsavelScreen() {
       if (!resp.ok) return; // silencioso
       const data = await resp.json();
       if (data && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
-        setChildLocation({ latitude: data.latitude, longitude: data.longitude, ts: data.locationUpdatedAt });
-        // centraliza no novo ponto
+        const lat = Number(data.latitude);
+        const lon = Number(data.longitude);
+        setChildLocation({ latitude: lat, longitude: lon, ts: data.locationUpdatedAt });
+        setMapRegion({ latitude: lat, longitude: lon, latitudeDelta: 0.01, longitudeDelta: 0.01 });
         try {
           mapRef.current?.animateToRegion({
-            latitude: data.latitude,
-            longitude: data.longitude,
+            latitude: lat,
+            longitude: lon,
             latitudeDelta: 0.01,
             longitudeDelta: 0.01,
           }, 500);
@@ -818,6 +827,17 @@ export default function HomeResponsavelScreen() {
     setSelectedMinute((prev) => (prev - 1 + 60) % 60);
   };
 
+  useEffect(() => {
+    if (childLocation) {
+      setMapRegion(r => ({
+        latitude: childLocation.latitude,
+        longitude: childLocation.longitude,
+        latitudeDelta: r?.latitudeDelta ?? 0.01,
+        longitudeDelta: r?.longitudeDelta ?? 0.01,
+      }));
+    }
+  }, [childLocation?.latitude, childLocation?.longitude]);
+
   const renderLocationMap = () => {
     if (Platform.OS === 'web') {
       // Placeholder on web to avoid importing native-only maps
@@ -852,6 +872,7 @@ export default function HomeResponsavelScreen() {
   const MarkerNative = Maps.Marker;
   const latitude = childLocation?.latitude ?? -18.9127;
   const longitude = childLocation?.longitude ?? -48.2755;
+  const region = mapRegion ?? { latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 };
 
     return (
       <View>
@@ -873,12 +894,8 @@ export default function HomeResponsavelScreen() {
           <MapViewNative
             ref={mapRef}
             style={{ flex: 1 }}
-            initialRegion={{
-              latitude,
-              longitude,
-              latitudeDelta: 0.01,
-              longitudeDelta: 0.01,
-            }}
+            region={region}
+            provider={Maps.PROVIDER_GOOGLE}
           >
             <MarkerNative
               coordinate={{ latitude, longitude }}
@@ -904,6 +921,11 @@ export default function HomeResponsavelScreen() {
           >
             <Text style={{ color: '#fff', fontSize: 12 }}>{loadingLocation ? 'Atualizando...' : 'Atualizar'}</Text>
           </TouchableOpacity>
+          {!childLocation && (
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', padding: 6 }}>
+              <Text style={{ color: '#fff', fontSize: 12, textAlign: 'center' }}>Aguardando primeira localização...</Text>
+            </View>
+          )}
         </View>
       </View>
     );

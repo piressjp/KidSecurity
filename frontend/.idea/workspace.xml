@@ -5,19 +5,9 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="184a9712-fe6b-4a53-85d2-4aab5fd1e1f6" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/../backend/api/Controllers/NotificationsController.cs" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/api/Controllers/NotificationsController.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../backend/api/Controllers/UsersController.cs" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/api/Controllers/UsersController.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../backend/api/Migrations/AppDbContextModelSnapshot.cs" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/api/Migrations/AppDbContextModelSnapshot.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../backend/api/Models/User.cs" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/api/Models/User.cs" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/app/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/app.json" beforeDir="false" afterPath="$PROJECT_DIR$/app/app.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/app/config/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/app/config/api.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/app/config/realtime.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/app/config/realtime.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/app/screens/HomeFilhoScreen.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/app/screens/HomeFilhoScreen.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/app/screens/HomeResponsavelScreen.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/app/screens/HomeResponsavelScreen.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/app/services/DeviceMonitoringService.ts" beforeDir="false" afterPath="$PROJECT_DIR$/app/app/services/DeviceMonitoringService.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/app/package-lock.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/app/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/eas.json" beforeDir="false" afterPath="$PROJECT_DIR$/app/eas.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
