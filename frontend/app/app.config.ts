@@ -42,8 +42,8 @@ export default () => {
 				eas: {
 					projectId: PROJECT_ID
 				},
-				// Expose API base URL at runtime (override in build env):
-				EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL || 'http://192.168.0.160:5165/api'
+				// Expose API base URL at runtime (override in build env). Default to localhost for dev.
+				EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5165/api'
 			},
 			plugins: [
 				'expo-notifications',

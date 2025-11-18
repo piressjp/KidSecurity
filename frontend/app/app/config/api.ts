@@ -1,18 +1,33 @@
-// API unified configuration (merged duplicate api.ts files)
-// Tip: You can override the base URL at runtime using EXPO_PUBLIC_API_URL
-// e.g., set EXPO_PUBLIC_API_URL=http://192.168.0.123:5165/api before starting the app/build
+// API unified configuration
+// Tip: Override the base URL at runtime using EXPO_PUBLIC_API_URL
+// Example: EXPO_PUBLIC_API_URL=https://<tunnel>.trycloudflare.com/api
+
 const API_CONFIG = {
-  // Development base (adjust IP to your machine for device testing)
-  development: 'http://192.168.0.160:5165/api',
-  // Production base (placeholder – change when deploying)
-  production: 'http://192.168.0.160:5165/api',
+  // Safe defaults for local development (no hardcoded LAN IP)
+  development: 'http://localhost:5165/api',
+  production: 'http://localhost:5165/api',
 };
 
 const isDevelopment = __DEV__;
 
-const RUNTIME_API = (process.env as any)?.EXPO_PUBLIC_API_URL as string | 'http://192.168.0.160:5165/api';
+function normalizeApiBase(url: string): string {
+  if (!url) return url;
+  let base = url.trim();
+  // remove trailing slashes
+  base = base.replace(/\/+$/, '');
+  // ensure it ends with /api
+  if (!/\/(api)$/.test(base)) {
+    base = `${base}/api`;
+  }
+  return base;
+}
+
+// Value from env wins; we normalize to guarantee "/api" suffix (handles tunnels pasted without /api)
+const RUNTIME_API_RAW = (process.env as any)?.EXPO_PUBLIC_API_URL as string | undefined;
+const RUNTIME_API = RUNTIME_API_RAW ? normalizeApiBase(RUNTIME_API_RAW) : undefined;
+
 export const API_BASE_URL = RUNTIME_API
-  ?? (isDevelopment ? API_CONFIG.development : API_CONFIG.production);
+  ?? normalizeApiBase(isDevelopment ? API_CONFIG.development : API_CONFIG.production);
 
 // Derive hub base from API (ensures single source of truth)
 export const HUB_BASE = API_BASE_URL.replace(/\/api$/, '');

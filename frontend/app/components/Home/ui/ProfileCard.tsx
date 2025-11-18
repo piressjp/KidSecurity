@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Image, Platform, ActivityIndicator } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { API_ENDPOINTS } from "../../../app/config/api";
+import { API_ENDPOINTS, API_BASE_URL } from "../../../app/config/api";
 
 type ChildData = {
     id: number;
@@ -133,16 +133,12 @@ export default function ProfileCard() {
     const tempoPercentage = Math.min((tempoUso / 480) * 100, 100);
     const bateriaPercentage = bateria;
 
-    // Normaliza a URL do avatar para dispositivos na mesma rede:
-    // se vier com localhost/127.0.0.1, substitui pelo IP da máquina de desenvolvimento
+    // Normaliza a URL do avatar removendo dependência de IP fixo
     const fallbackAvatar = "https://cdn-icons-png.flaticon.com/512/3237/3237472.png";
+    const apiHostBase = API_BASE_URL.replace(/\/api$/, "");
     let avatarUrl = childData?.fotoPerfilUrl || fallbackAvatar;
     if (avatarUrl && (avatarUrl.includes('localhost') || avatarUrl.includes('127.0.0.1'))) {
-        avatarUrl = avatarUrl
-            .replace('http://localhost', 'http://192.168.0.217')
-            .replace('http://127.0.0.1', 'http://192.168.0.217')
-            .replace('https://localhost', 'http://192.168.0.217')
-            .replace('https://127.0.0.1', 'http://192.168.0.217');
+        avatarUrl = avatarUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, apiHostBase);
     }
 
     // Adiciona cache-buster quando houver URL remota para garantir atualização
