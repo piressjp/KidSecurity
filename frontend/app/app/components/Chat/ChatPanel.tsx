@@ -27,6 +27,9 @@ export type ChatPanelProps = {
   variant?: 'comfortable' | 'compact';
   cardStyle?: ViewStyle;
   listStyle?: ViewStyle;
+  quickTemplates?: Array<{ icon?: string; label: string; msg: string }>;
+  onTemplatePress?: (msg: string) => void;
+  templatesDisabled?: boolean;
 };
 
 export default function ChatPanel({
@@ -43,6 +46,9 @@ export default function ChatPanel({
   variant = 'comfortable',
   cardStyle,
   listStyle,
+  quickTemplates = [],
+  onTemplatePress,
+  templatesDisabled = false,
 }: ChatPanelProps) {
   const isCompact = variant === 'compact';
   const titleMarginTop = isCompact ? 0 : 20;
@@ -90,6 +96,48 @@ export default function ChatPanel({
             );
           })}
         </ScrollView>
+        {quickTemplates.length > 0 && (
+          <View style={{ marginTop: 10, width: '100%' }}>
+            {(() => {
+              const maxItems = Math.min(quickTemplates.length, Math.ceil(quickTemplates.length / 2) * 2);
+              const items = quickTemplates.slice(0, maxItems);
+              const perRow = Math.ceil(items.length / 2);
+              const rows = [items.slice(0, perRow), items.slice(perRow)];
+              return rows.map((row, rowIdx) => (
+                <View key={rowIdx} style={{ flexDirection: 'row', marginBottom: rowIdx === rows.length - 1 ? 0 : 8, gap: 8 }}>
+                  {row.map((t, i) => (
+                    <TouchableOpacity
+                      key={t.label}
+                      disabled={templatesDisabled}
+                      onPress={() => onTemplatePress && onTemplatePress(t.msg)}
+                      style={{
+                        backgroundColor: '#1e3a5f',
+                        borderRadius: 18,
+                        paddingHorizontal: 8,
+                        paddingVertical: 8,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        flex: 1,
+                        minWidth: 0,
+                        opacity: templatesDisabled ? 0.6 : 1,
+                        minHeight: 34
+                      }}
+                    >
+                      {t.icon ? <Ionicons name={t.icon as any} size={14} color="#fff" /> : null}
+                      <Text numberOfLines={1} ellipsizeMode='tail' style={{ color: '#fff', marginLeft: t.icon ? 6 : 0, fontSize: 12, flexShrink: 1, minWidth: 0 }}>
+                        {t.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  {/* Preenche espaços vazios para manter largura máxima quando a linha tiver menos itens */}
+                  {row.length < perRow && Array.from({ length: perRow - row.length }).map((_, k) => (
+                    <View key={`spacer-${k}`} style={{ flex: 1, minWidth: 0 }} />
+                  ))}
+                </View>
+              ));
+            })()}
+          </View>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
           <TextInput
             value={messageText}

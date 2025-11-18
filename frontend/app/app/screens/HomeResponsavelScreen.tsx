@@ -63,6 +63,16 @@ export default function HomeResponsavelScreen() {
   const [mapRegion, setMapRegion] = useState<{ latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number } | null>(null);
   const [loadingLocation, setLoadingLocation] = useState(false);
 
+  // Safe Zones (Geofencing) - MVP client-side
+  type SafeZone = { id: string; name: string; latitude: number; longitude: number; radius: number; active?: boolean };
+  const [safeZones, setSafeZones] = useState<SafeZone[]>([]);
+  const [isZoneModalVisible, setIsZoneModalVisible] = useState(false);
+  const [newZone, setNewZone] = useState<{ name: string; latitude: number | null; longitude: number | null; radius: number }>({ name: '', latitude: null, longitude: null, radius: 300 });
+  // Zonas expandidas (mostrar raio ao tocar no alfinete)
+  const [expandedZoneIds, setExpandedZoneIds] = useState<Record<string, boolean>>({});
+  const zoneStatusRef = useRef<Record<string, boolean>>({});
+  const lastNotifyRef = useRef<Record<string, number>>({});
+
   // Carregar histórico do chat (escopo do componente para ser reutilizado em efeitos e UI)
   const loadChatHistory = async (filhoId: number) => {
     setLoadingChat(true);
@@ -116,6 +126,44 @@ export default function HomeResponsavelScreen() {
       setMessageText('');
     } catch (e) {
       Alert.alert('Erro', 'Não foi possível enviar a mensagem');
+      console.error(e);
+    }
+  };
+
+  // Enviar mensagem de atalho (templates rápidos)
+  const sendTemplateMessage = async (text: string) => {
+    const content = text.trim();
+    if (!content) return;
+    if (!chatPartnerId) {
+      Alert.alert('Atenção', 'Selecione um filho em "Acessar conta" para usar os atalhos.');
+      return;
+    }
+    try {
+      const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
+      if (!authRaw) return;
+      const auth = JSON.parse(authRaw) as { userId: number; token?: string };
+      const resp = await fetch(API_ENDPOINTS.CHAT_ENVIAR, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${auth.token}`
+        },
+        body: JSON.stringify({
+          remetenteId: auth.userId,
+          destinatarioId: chatPartnerId,
+          conteudo: content
+        })
+      });
+      if (!resp.ok) throw new Error('Falha ao enviar');
+      const saved = await resp.json();
+      setMessages(prev => {
+        if (prev.some(m => m.id === saved.id)) return prev;
+        const next = [...prev, saved].sort(sortAsc);
+        queueMicrotask(() => chatScrollRef.current?.scrollToEnd({ animated: true }));
+        return next;
+      });
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível enviar a mensagem de atalho.');
       console.error(e);
     }
   };
@@ -282,6 +330,8 @@ export default function HomeResponsavelScreen() {
                   longitudeDelta: 0.01,
                 }, 350);
               } catch {}
+              // Checar cercas na atualização em tempo real
+              try { checkGeofencesAndNotify(p.latitude, p.longitude); } catch {}
             }
           },
         });
@@ -332,6 +382,8 @@ export default function HomeResponsavelScreen() {
             loadChatHistory(child.id).catch(()=>{});
             // Carregar localização atual do filho selecionado
             fetchChildLocation(child.id).catch(()=>{});
+            // Carregar zonas seguras do filho
+            loadSafeZones(child.id).catch(()=>{});
         }
       } catch (error) {
         console.error('Erro ao carregar filho selecionado:', error);
@@ -346,6 +398,7 @@ export default function HomeResponsavelScreen() {
     if (selectedChild?.id) {
       selectedChildIdRef.current = selectedChild.id;
       fetchChildLocation(selectedChild.id).catch(()=>{});
+      loadSafeZones(selectedChild.id).catch(()=>{});
     }
   }, [selectedChild?.id]);
 
@@ -870,6 +923,7 @@ export default function HomeResponsavelScreen() {
   const Maps = require('react-native-maps');
   const MapViewNative = Maps.default;
   const MarkerNative = Maps.Marker;
+  const CircleNative = Maps.Circle;
   const latitude = childLocation?.latitude ?? -18.9127;
   const longitude = childLocation?.longitude ?? -48.2755;
   const region = mapRegion ?? { latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 };
@@ -897,6 +951,33 @@ export default function HomeResponsavelScreen() {
             region={region}
             provider={Maps.PROVIDER_GOOGLE}
           >
+            {/* Zonas seguras: apenas alfinete; ao tocar mostra o raio */}
+            {safeZones.map(z => (
+              <React.Fragment key={z.id}>
+                <MarkerNative
+                  coordinate={{ latitude: z.latitude, longitude: z.longitude }}
+                  title={z.name}
+                  description={expandedZoneIds[z.id] ? `${Math.round(z.radius)}m de raio` : 'Toque para ver o raio'}
+                  onPress={() => setExpandedZoneIds(prev => ({ ...prev, [z.id]: !prev[z.id] }))}
+                >
+                  <View style={{ alignItems: 'center' }}>
+                    <View style={{ backgroundColor: expandedZoneIds[z.id] ? '#2ecc71' : '#0b2d4d', borderRadius: 16, padding: 6, borderWidth: 2, borderColor: '#fff' }}>
+                      <Ionicons name="pin" size={18} color="#fff" />
+                    </View>
+                    <Text style={{ backgroundColor: 'rgba(255,255,255,0.9)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, marginTop: 4, fontSize: 10, color: '#0b2d4d' }}>{z.name}</Text>
+                  </View>
+                </MarkerNative>
+                {expandedZoneIds[z.id] && (
+                  <CircleNative
+                    center={{ latitude: z.latitude, longitude: z.longitude }}
+                    radius={z.radius}
+                    strokeColor="rgba(46, 204, 113, 0.9)"
+                    fillColor="rgba(46, 204, 113, 0.25)"
+                    strokeWidth={2}
+                  />
+                )}
+              </React.Fragment>
+            ))}
             <MarkerNative
               coordinate={{ latitude, longitude }}
               title="Localização do Filho"
@@ -921,6 +1002,13 @@ export default function HomeResponsavelScreen() {
           >
             <Text style={{ color: '#fff', fontSize: 12 }}>{loadingLocation ? 'Atualizando...' : 'Atualizar'}</Text>
           </TouchableOpacity>
+          {/* Nova zona */}
+          <TouchableOpacity
+            onPress={() => setIsZoneModalVisible(true)}
+            style={{ position: 'absolute', left: 10, top: 10, backgroundColor: '#2ecc71', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+          >
+            <Text style={{ color: '#003366', fontSize: 12 }}>Nova zona</Text>
+          </TouchableOpacity>
           {!childLocation && (
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', padding: 6 }}>
               <Text style={{ color: '#fff', fontSize: 12, textAlign: 'center' }}>Aguardando primeira localização...</Text>
@@ -929,6 +1017,57 @@ export default function HomeResponsavelScreen() {
         </View>
       </View>
     );
+  };
+
+  // ===== Safe Zones helpers =====
+  const zonesKey = (childId: number) => `@kidsecurity:safeZones:${childId}`;
+  const uid = () => `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+  const toRad = (v: number) => (v * Math.PI) / 180;
+  const distanceInMeters = (aLat: number, aLon: number, bLat: number, bLon: number) => {
+    const R = 6371000;
+    const dLat = toRad(bLat - aLat);
+    const dLon = toRad(bLon - aLon);
+    const lat1 = toRad(aLat);
+    const lat2 = toRad(bLat);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  };
+
+  const loadSafeZones = async (childId: number) => {
+    try {
+      const raw = await AsyncStorage.getItem(zonesKey(childId));
+      const list: SafeZone[] = raw ? JSON.parse(raw) : [];
+      setSafeZones(list);
+      zoneStatusRef.current = {};
+      lastNotifyRef.current = {};
+    } catch {}
+  };
+
+  const saveSafeZones = async (childId: number, list: SafeZone[]) => {
+    setSafeZones(list);
+    try { await AsyncStorage.setItem(zonesKey(childId), JSON.stringify(list)); } catch {}
+  };
+
+  const checkGeofencesAndNotify = async (lat: number, lon: number) => {
+    if (!selectedChild?.id || safeZones.length === 0) return;
+    for (const z of safeZones) {
+      const inside = distanceInMeters(lat, lon, z.latitude, z.longitude) <= z.radius;
+      const wasInside = zoneStatusRef.current[z.id] ?? true;
+      zoneStatusRef.current[z.id] = inside;
+      if (wasInside && !inside) {
+        const last = lastNotifyRef.current[z.id] || 0;
+        const now = Date.now();
+        if (now - last < 60000) continue;
+        lastNotifyRef.current[z.id] = now;
+        try {
+          await Notifications.scheduleNotificationAsync({
+            content: { title: 'Zona segura', body: `Saiu da zona: ${z.name}`, data: { type: 'geofence_exit', zoneId: z.id, childId: selectedChild.id }, sound: true },
+            trigger: null
+          });
+        } catch {}
+        try { await sendTemplateMessage(`Alerta: você saiu da zona segura "${z.name}". Tudo bem?`); } catch {}
+      }
+    }
   };
 
   const handleDeleteAtividade = async (atividadeId: number) => {
@@ -1072,55 +1211,165 @@ export default function HomeResponsavelScreen() {
       scrollRef={chatScrollRef}
       determineIsMine={(m) => (selectedChild ? m.remetenteId !== selectedChild.id : true)}
       maxHeight={220}
+      quickTemplates={[
+        { icon: 'chatbubbles-outline', label: 'Já chegou?', msg: 'Oi! Chegou bem? Me avise por favor.' },
+        { icon: 'navigate-outline',    label: 'Onde está?', msg: 'Pode me enviar sua localização atual?' },
+        { icon: 'call-outline',        label: 'Me ligue',   msg: 'Pode me ligar quando puder?' },
+        { icon: 'alarm-outline',       label: 'Lembrete',   msg: 'Não esqueça seu compromisso agora há pouco.' },
+        { icon: 'home-outline',        label: 'Voltar p/ casa', msg: 'Hora de voltar para casa, tudo bem?' },
+      ]}
+      onTemplatePress={sendTemplateMessage}
+      templatesDisabled={!selectedChild}
     />
   );
 
-  const renderMyApps = () => (
-    <View>
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Acesso aos Aplicativos</Text>
-      <View style={{ 
-        backgroundColor: "#0b2d4d",
-        padding: 20,
-        margin: 15,
-        borderRadius: 15,
-      }}>
-        <View style={{ 
-          flexDirection: "row", 
-          flexWrap: "wrap", 
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 15
-        }}>
-          {["logo-whatsapp", "logo-instagram", "logo-google", "logo-youtube", "logo-tiktok"].map((icon, i) => (
-            <View key={i} style={{
-              width: 50,
-              height: 50,
-              borderRadius: 12,
-              justifyContent: "center",
-              alignItems: "center",
-              backgroundColor: icon === "logo-whatsapp" ? "#25D366" :
-                            icon === "logo-instagram" ? "#E4405F" :
-                            icon === "logo-google" ? "#4285F4" :
-                            icon === "logo-youtube" ? "#FF0000" :
-                            icon === "logo-tiktok" ? "#000000" : "#4CAF50"
-            }}>
-              <Ionicons name={icon as any} size={30} color="#fff" />
+  // Lista simples das zonas salvas com opção de apagar
+  const renderSafeZonesList = () => {
+    if (!selectedChild?.id || safeZones.length === 0) return null;
+    return (
+      <View style={{ marginTop: 10 }}>
+        <Text style={{ marginLeft: 15, fontWeight: 'bold', fontSize: 18 }}>Zonas Seguras</Text>
+        <View style={{ backgroundColor: '#fff', margin: 15, borderRadius: 12, padding: 10, elevation: 2 }}>
+          {safeZones.map((z) => (
+            <View key={z.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 0.5, borderBottomColor: '#e5e7eb' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#0b2d4d', fontWeight: '600' }}>{z.name}</Text>
+                <Text style={{ color: '#6b7280', fontSize: 12 }}>{Math.round(z.radius)} m</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert('Excluir zona', `Deseja remover a zona "${z.name}"?`, [
+                    { text: 'Cancelar', style: 'cancel' },
+                    { text: 'Excluir', style: 'destructive', onPress: () => selectedChild?.id && saveSafeZones(selectedChild.id, safeZones.filter(s => s.id !== z.id)) }
+                  ]);
+                }}
+                style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+              >
+                <Ionicons name="trash-outline" size={20} color="#e11d48" />
+              </TouchableOpacity>
             </View>
           ))}
         </View>
       </View>
-    </View>
-  );
+    );
+  };
+
+  // Modal para criar uma nova zona segura (mobile); na Web mostra aviso
+  const renderZoneModal = () => {
+    return (
+      <Modal
+        visible={isZoneModalVisible}
+        transparent={true}
+        animationType={Platform.OS === 'web' ? 'fade' : 'slide'}
+        onRequestClose={() => setIsZoneModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end' }}>
+          {Platform.OS === 'web' ? (
+            <View style={{ backgroundColor: '#fff', marginHorizontal: 20, borderRadius: 12, padding: 20 }}>
+              <Text style={{ color: '#0b2d4d', fontWeight: '600', fontSize: 16, marginBottom: 10 }}>Zonas seguras</Text>
+              <Text style={{ color: '#374151', marginBottom: 15 }}>A criação de zonas é suportada apenas em dispositivos móveis no momento.</Text>
+              <TouchableOpacity onPress={() => setIsZoneModalVisible(false)} style={{ alignSelf: 'flex-end', backgroundColor: '#0b2d4d', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 }}>
+                <Text style={{ color: '#fff' }}>Fechar</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 10, paddingBottom: 20 }}>
+              {/* Header */}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' }}>
+                <TouchableOpacity onPress={() => { setIsZoneModalVisible(false); setNewZone({ name: '', latitude: null, longitude: null, radius: 300 }); }}>
+                  <Text style={{ color: '#ef4444', fontSize: 16 }}>Cancelar</Text>
+                </TouchableOpacity>
+                <Text style={{ color: '#0b2d4d', fontWeight: '700' }}>Nova Zona</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!selectedChild?.id || !newZone.latitude || !newZone.longitude || !newZone.name.trim()) return;
+                    const zone = { id: uid(), name: newZone.name.trim(), latitude: newZone.latitude, longitude: newZone.longitude, radius: newZone.radius };
+                    saveSafeZones(selectedChild.id, [...safeZones, zone]);
+                    setIsZoneModalVisible(false);
+                    setNewZone({ name: '', latitude: null, longitude: null, radius: 300 });
+                  }}
+                  disabled={!(selectedChild?.id && newZone.latitude && newZone.longitude && newZone.name.trim())}
+                >
+                  <Text style={{ color: (selectedChild?.id && newZone.latitude && newZone.longitude && newZone.name.trim()) ? '#10b981' : '#9ca3af', fontSize: 16 }}>Salvar</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Mapa para escolher centro da zona */}
+              <View style={{ height: 250, margin: 16, borderRadius: 12, overflow: 'hidden' }}>
+                {(() => {
+                  const Maps = require('react-native-maps');
+                  const MapComp = Maps.default;
+                  const CircleComp = Maps.Circle;
+                  const MarkerComp = Maps.Marker;
+                  const center = newZone.latitude && newZone.longitude ? { latitude: newZone.latitude, longitude: newZone.longitude } : (mapRegion ?? { latitude: -18.9127, longitude: -48.2755, latitudeDelta: 0.01, longitudeDelta: 0.01 });
+                  return (
+                    <MapComp
+                      style={{ flex: 1 }}
+                      initialRegion={mapRegion ?? { latitude: center.latitude, longitude: center.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
+                      onLongPress={(e: any) => {
+                        const { latitude: lat, longitude: lon } = e.nativeEvent.coordinate;
+                        setNewZone(prev => ({ ...prev, latitude: lat, longitude: lon }));
+                      }}
+                    >
+                      {newZone.latitude && newZone.longitude && (
+                        <>
+                          <CircleComp
+                            center={{ latitude: newZone.latitude, longitude: newZone.longitude }}
+                            radius={newZone.radius}
+                            strokeColor="rgba(59,130,246,0.9)"
+                            fillColor="rgba(59,130,246,0.25)"
+                            strokeWidth={2}
+                          />
+                          <MarkerComp coordinate={{ latitude: newZone.latitude, longitude: newZone.longitude }} />
+                        </>
+                      )}
+                    </MapComp>
+                  );
+                })()}
+              </View>
+
+              {/* Nome e raio */}
+              <View style={{ marginHorizontal: 16 }}>
+                <View style={{ backgroundColor: '#f3f4f6', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 }}>
+                  <TextInput
+                    value={newZone.name}
+                    onChangeText={(t) => setNewZone(prev => ({ ...prev, name: t }))}
+                    placeholder="Nome da zona (ex: Escola)"
+                    placeholderTextColor="#9ca3af"
+                    style={{ color: '#111827' }}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: '#374151' }}>Raio: {Math.round(newZone.radius)} m</Text>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity onPress={() => setNewZone(prev => ({ ...prev, radius: Math.max(50, prev.radius - 50) }))} style={{ backgroundColor: '#e5e7eb', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}>
+                      <Text style={{ color: '#111827' }}>-50m</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setNewZone(prev => ({ ...prev, radius: Math.min(2000, prev.radius + 50) }))} style={{ backgroundColor: '#e5e7eb', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}>
+                      <Text style={{ color: '#111827' }}>+50m</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <Text style={{ color: '#6b7280', fontSize: 12, marginTop: 8 }}>Dica: toque e segure no mapa para definir o centro.</Text>
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
+    );
+  };
+
 
   const renderScreen = () => {
     if (activeScreen === "home") {
       return (
         <View>
           <ProfileCard />
-          {renderTaskManagement()}
-          {renderMyApps()}
           {renderLocationMap()}
+          {renderSafeZonesList()}
+          {renderTaskManagement()}
           {renderChat()}
+          {renderZoneModal()}
         </View>
       );
     }
