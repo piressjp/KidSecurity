@@ -129,7 +129,7 @@ function AgendaVisual({ activities, reminders }: { activities: Activity[]; remin
           ))}
         </View>
       )}
-      <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8, color: "#003366" }}>Agenda da Semana</Text>
+      <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8, color: "#003366" }}>Agenda do Mês</Text>
       <Calendar
         markedDates={{
           ...markedDates,

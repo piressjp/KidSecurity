@@ -39,10 +39,6 @@ export default function FooterNav({ onHelp, onInfo, onSettings }: FooterNavProps
         <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Info</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={{ alignItems: 'center' }} onPress={onSettings}>
-        <Ionicons name="settings-outline" size={24} color="#fff" />
-        <Text style={{ color: '#fff', fontSize: 12, marginTop: 2 }}>Config</Text>
-      </TouchableOpacity>
     </View>
   );
 }

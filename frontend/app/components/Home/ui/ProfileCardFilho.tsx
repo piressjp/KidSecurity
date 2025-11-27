@@ -83,12 +83,6 @@ export default function ProfileCardFilho() {
         return age;
     };
 
-    const formatTime = (minutes: number): string => {
-        const hours = Math.floor(minutes / 60);
-        const mins = minutes % 60;
-        return `${hours}:${mins.toString().padStart(2, '0')}h`;
-    };
-
     if (loading) {
         return (
             <View
@@ -111,14 +105,8 @@ export default function ProfileCardFilho() {
     const age = calculateAge(userData?.dataNascimento);
     const displayNameWithAge = age ? `${displayName} | ${age} anos` : displayName;
     
-    const tempoUso = userData?.tempoUsoHoje || 0;
     const bateria = userData?.bateriaNivel || 100;
-    
-    // Calcular porcentagens para as barras (exemplo: tempo de uso máximo 8h = 480min)
-    const tempoPercentage = Math.min((tempoUso / 480) * 100, 100);
     const bateriaPercentage = bateria;
-
-    const tempoColor = tempoUso < 120 ? '#10b981' : (tempoUso < 300 ? '#f59e0b' : '#ef4444');
     const batteryIcon = bateria >= 80 ? 'battery-full' : (bateria >= 40 ? 'battery-half' : 'battery-dead');
 
     // Normaliza a URL do avatar removendo dependência de IP fixo da rede local
@@ -168,31 +156,7 @@ export default function ProfileCardFilho() {
                     {displayNameWithAge}
                 </Text>
 
-                {/* Primeira linha: Ícone + label + Barra de tempo de uso + Info */}
-                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', width: 140 }}>
-                        <Ionicons name="time-outline" size={16} color="#fff" style={{ marginRight: 8 }} />
-                        <Text style={{ color: "#fff", fontSize: 13 }}>Tempo de uso hoje</Text>
-                    </View>
-                    <View
-                        style={{
-                            flex: 1,
-                            height: 8,
-                            backgroundColor: "#d9d9d9",
-                            borderRadius: 4,
-                            overflow: "hidden",
-                            marginRight: 8,
-                        }}
-                        accessibilityLabel={`Tempo de uso hoje: ${formatTime(tempoUso)}`}
-                    >
-                        <View style={{ width: `${tempoPercentage}%`, height: "100%", backgroundColor: tempoColor }} />
-                    </View>
-                    <Text style={{ color: tempoColor, fontSize: 12, minWidth: 50, textAlign: "right" }}>
-                        {formatTime(tempoUso)}
-                    </Text>
-                </View>
-
-                {/* Segunda linha: Ícone + label + Barra de bateria + Info */}
+                {/* Barra de bateria + ícone e porcentagem */}
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', width: 140 }}>
                         <Ionicons name={batteryIcon as any} size={16} color="#fff" style={{ marginRight: 8 }} />
@@ -229,12 +193,6 @@ export default function ProfileCardFilho() {
                     </Text>
                 </View>
 
-                {/* Última atualização */}
-                {userData?.ultimaAtualizacao && (
-                    <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 6 }}>
-                        {`Atualizado: ${new Date(userData.ultimaAtualizacao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
-                    </Text>
-                )}
             </View>
         </View>
     );

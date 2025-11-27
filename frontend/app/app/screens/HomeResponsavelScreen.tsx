@@ -949,7 +949,7 @@ export default function HomeResponsavelScreen() {
                 <MarkerNative
                   coordinate={{ latitude: z.latitude, longitude: z.longitude }}
                   title={z.name}
-                  description={expandedZoneIds[z.id] ? `${Math.round(z.radius)}m de raio` : 'Toque para ver o raio'}
+                  description={expandedZoneIds[z.id] ? `${Math.round(z.radius)}m de raio` : 'Toque e atualize para ver o raio'}
                   onPress={() => setExpandedZoneIds(prev => ({ ...prev, [z.id]: !prev[z.id] }))}
                 >
                   <View style={{ alignItems: 'center' }}>

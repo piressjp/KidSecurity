@@ -51,7 +51,7 @@ export default function ChatPanel({
   templatesDisabled = false,
 }: ChatPanelProps) {
   const isCompact = variant === 'compact';
-  const titleMarginTop = isCompact ? 0 : 20;
+  const titleMarginTop = 20;
   const outerMargin = isCompact ? 12 : 15;
   const innerPadding = isCompact ? 12 : 15;
 
