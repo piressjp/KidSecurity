@@ -26,8 +26,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<JwtService>();
 
 // HttpClient and Push Notification Service
-builder.Services.AddHttpClient();
-builder.Services.AddSingleton<PushNotificationService>();
+// Register PushNotificationService as a typed HTTP client so DI provides a configured HttpClient instance.
+builder.Services.AddHttpClient<PushNotificationService>();
 
 // JWT Authentication
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "ChaveSuperSecretaParaDesenvolvimento123!@#";
