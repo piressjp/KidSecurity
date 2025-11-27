@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
 import { API_ENDPOINTS } from '../config/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function RegisterChildScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -23,7 +24,7 @@ export default function RegisterChildScreen() {
   const handleBirthChange = (text: string) => {
     // Remove tudo que não for número
     const cleaned = text.replace(/\D/g, '');
-    
+
     // Aplica a máscara dd/mm/aaaa
     let formatted = cleaned;
     if (cleaned.length >= 2) {
@@ -32,7 +33,7 @@ export default function RegisterChildScreen() {
     if (cleaned.length >= 4) {
       formatted = cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4) + '/' + cleaned.slice(4, 8);
     }
-    
+
     setBirth(formatted);
   };
 
@@ -93,9 +94,10 @@ export default function RegisterChildScreen() {
       if (res.status === 201 || res.ok) {
         const data = await res.json();
         console.log("Child registered", data);
-        
-      // Fluxo do FILHO: ao cadastrar, segue imediatamente para vinculação de código
-      navigation.replace('ChildLinkCodeScreen', { childId: data.id });
+        // Salva os dados completos do filho para uso na tela inicial
+        await AsyncStorage.setItem('@kidsecurity:auth', JSON.stringify(data));
+        // Fluxo do FILHO: ao cadastrar, segue imediatamente para vinculação de código
+        navigation.replace('ChildLinkCodeScreen', { childId: data.id });
       } else {
         const err = await res.json().catch(() => ({}));
         Alert.alert("Erro", err?.message || "Falha ao cadastrar filho.");
@@ -138,7 +140,7 @@ export default function RegisterChildScreen() {
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Voltar"
-          onPress={() => navigation.navigate('Login', { accountType: 'filho' })}
+        onPress={() => navigation.navigate('Login', { accountType: 'filho' })}
         style={{
           position: 'absolute',
           top: 40,

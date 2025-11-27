@@ -4,8 +4,8 @@
 
 const API_CONFIG = {
   // Safe defaults for local development (no hardcoded LAN IP)
-  development: 'http://localhost:5165/api',
-  production: 'http://localhost:5165/api',
+  development: 'https://kidsecurity-api.onrender.com/api',
+  production: 'https://kidsecurity-api.onrender.com/api',
 };
 
 const isDevelopment = __DEV__;

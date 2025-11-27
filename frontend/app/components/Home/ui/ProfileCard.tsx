@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Image, Platform, ActivityIndicator } from "react-native";
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_ENDPOINTS, API_BASE_URL } from "../../../app/config/api";
 
@@ -133,6 +134,9 @@ export default function ProfileCard() {
     const tempoPercentage = Math.min((tempoUso / 480) * 100, 100);
     const bateriaPercentage = bateria;
 
+    const tempoColor = tempoUso < 120 ? '#10b981' : (tempoUso < 300 ? '#f59e0b' : '#ef4444');
+    const batteryIcon = bateria >= 80 ? 'battery-full' : (bateria >= 40 ? 'battery-half' : 'battery-dead');
+
     // Normaliza a URL do avatar removendo dependência de IP fixo
     const fallbackAvatar = "https://cdn-icons-png.flaticon.com/512/3237/3237472.png";
     const apiHostBase = API_BASE_URL.replace(/\/api$/, "");
@@ -179,8 +183,12 @@ export default function ProfileCard() {
                     {displayNameWithAge}
                 </Text>
 
-                {/* Primeira linha: Barra de tempo de uso + Info */}
-                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                {/* Primeira linha: Ícone + label + Barra de tempo de uso + Info */}
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', width: 140 }}>
+                        <Ionicons name="time-outline" size={16} color="#fff" style={{ marginRight: 8 }} />
+                        <Text style={{ color: "#fff", fontSize: 13 }}>Tempo de uso hoje</Text>
+                    </View>
                     <View
                         style={{
                             flex: 1,
@@ -190,16 +198,21 @@ export default function ProfileCard() {
                             overflow: "hidden",
                             marginRight: 8,
                         }}
+                        accessibilityLabel={`Tempo de uso hoje: ${formatTime(tempoUso)}`}
                     >
-                        <View style={{ width: `${tempoPercentage}%`, height: "100%", backgroundColor: "#36a3d9" }} />
+                        <View style={{ width: `${tempoPercentage}%`, height: "100%", backgroundColor: tempoColor }} />
                     </View>
-                    <Text style={{ color: "#fff", fontSize: 12, minWidth: 40, textAlign: "right" }}>
+                    <Text style={{ color: tempoColor, fontSize: 12, minWidth: 50, textAlign: "right" }}>
                         {formatTime(tempoUso)}
                     </Text>
                 </View>
 
-                {/* Segunda linha: Barra de bateria + Info */}
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                {/* Segunda linha: Ícone + label + Barra de bateria + Info */}
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', width: 140 }}>
+                        <Ionicons name={batteryIcon as any} size={16} color="#fff" style={{ marginRight: 8 }} />
+                        <Text style={{ color: "#fff", fontSize: 13 }}>Bateria</Text>
+                    </View>
                     <View
                         style={{
                             flex: 1,
@@ -209,6 +222,7 @@ export default function ProfileCard() {
                             overflow: "hidden",
                             marginRight: 8,
                         }}
+                        accessibilityLabel={`Nível de bateria: ${bateria}%`}
                     >
                         <View 
                             style={{ 
@@ -220,15 +234,22 @@ export default function ProfileCard() {
                     </View>
                     <Text 
                         style={{ 
-                            color: bateria < 20 ? "red" : "#fff", 
+                            color: bateria < 20 ? "#ff4444" : "#fff", 
                             fontSize: 12, 
-                            minWidth: 40, 
+                            minWidth: 50, 
                             textAlign: "right" 
                         }}
                     >
                         {bateria}%
                     </Text>
                 </View>
+
+                {/* Última atualização */}
+                {childData?.ultimaAtualizacao && (
+                    <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 6 }}>
+                        {`Atualizado: ${new Date(childData.ultimaAtualizacao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
+                    </Text>
+                )}
             </View>
         </View>
     );

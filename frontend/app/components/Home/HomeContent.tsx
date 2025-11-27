@@ -68,39 +68,7 @@ export const HomeContent = ({ setActiveScreen, bottomPadding = 0 }: HomeContentP
         </View>
       </View>
 
-      {/* Meus Aplicativos */}
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Meus Aplicativos</Text>
-      <View style={{ 
-        backgroundColor: "#0b2d4d",
-        padding: 20,
-        margin: 15,
-        borderRadius: 15,
-      }}>
-        <View style={{ 
-          flexDirection: "row", 
-          flexWrap: "wrap", 
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 15
-        }}>
-          {["logo-whatsapp", "logo-instagram", "logo-google", "logo-youtube", "logo-tiktok"].map((icon, i) => (
-            <View key={i} style={{
-              width: 50,
-              height: 50,
-              borderRadius: 12,
-              justifyContent: "center",
-              alignItems: "center",
-              backgroundColor: icon === "logo-whatsapp" ? "#25D366" :
-                            icon === "logo-instagram" ? "#E4405F" :
-                            icon === "logo-google" ? "#4285F4" :
-                            icon === "logo-youtube" ? "#FF0000" :
-                            icon === "logo-tiktok" ? "#000000" : "#4CAF50"
-            }}>
-              <Ionicons name={icon as any} size={30} color="#fff" />
-            </View>
-          ))}
-        </View>
-      </View>
+      {/* Seção 'Meus Aplicativos' removida */}
 
       {/* Chat removido daqui; o chat real é renderizado nas telas principais (filho/responsável) */}
     </View>

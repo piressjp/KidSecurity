@@ -12,18 +12,14 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi("v1");
 
-// Database em desenvolvimento
-// Garante um fallback estável para o caminho do SQLite, evitando bancos diferentes em tempo de execução vs CLI
+// Database: apenas SQL Server
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    // Usa o ContentRoot (pasta do projeto) para que CLI e runtime apontem para o mesmo arquivo app.db
-    var dbPath = Path.Combine(builder.Environment.ContentRootPath, "app.db");
-    connectionString = $"Data Source={dbPath}";
+    throw new Exception("Connection string 'DefaultConnection' não encontrada. Configure em appsettings.json.");
 }
-
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString)
+    options.UseSqlServer(connectionString)
 );
 
 // JWT Service

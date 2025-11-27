@@ -1,3 +1,201 @@
+import { Calendar, LocaleConfig } from 'react-native-calendars';
+import { useMemo } from 'react';
+
+// Configuração de idioma para o calendário
+LocaleConfig.locales['pt-br'] = {
+  monthNames: ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],
+  monthNamesShort: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+  dayNames: ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'],
+  dayNamesShort: ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],
+  today: 'Hoje'
+};
+LocaleConfig.defaultLocale = 'pt-br';
+
+
+type Activity = { id: number; titulo: string; concluida?: boolean; data?: string };
+type Reminder = { id: number; titulo: string; dataLembrete?: string | null };
+
+function getMarkedDates(
+  activities: Activity[],
+  reminders: Reminder[]
+): Record<string, any> {
+  const marked: Record<string, any> = {};
+  activities.forEach((a: Activity) => {
+    if (a.data) {
+      marked[a.data.slice(0, 10)] = {
+        marked: true,
+        dotColor: "#13c45d",
+        activeOpacity: 0,
+      };
+    }
+  });
+  reminders.forEach((r: Reminder) => {
+    if (r.dataLembrete) {
+      const key = r.dataLembrete.slice(0, 10);
+      if (marked[key]) {
+        marked[key].dots = [
+          { key: "atividade", color: "#13c45d" },
+          { key: "lembrete", color: "#003366" },
+        ];
+      } else {
+        marked[key] = {
+          marked: true,
+          dotColor: "#003366",
+          activeOpacity: 0,
+        };
+      }
+    }
+  });
+  return marked;
+}
+
+function AgendaVisual({ activities, reminders }: { activities: Activity[]; reminders: Reminder[] }) {
+  const markedDates = useMemo(() => getMarkedDates(activities, reminders), [activities, reminders]);
+  const [selectedDate, setSelectedDate] = useState<string>("");
+
+  // Filtra atividades/lembretes do dia selecionado
+  const atividadesDoDia = useMemo(() =>
+    selectedDate
+      ? activities.filter(a => a.data && a.data.slice(0, 10) === selectedDate)
+      : [],
+    [activities, selectedDate]
+  );
+  const lembretesDoDia = useMemo(() =>
+    selectedDate
+      ? reminders.filter(r => r.dataLembrete && r.dataLembrete.slice(0, 10) === selectedDate)
+      : [],
+    [reminders, selectedDate]
+  );
+
+  // Resumo dos próximos dias marcados
+  const diasMarcados = useMemo(() => {
+    const dias: { date: string; atividades: number; lembretes: number }[] = [];
+    const allDatesSet = new Set<string>();
+    activities.forEach(a => {
+      if (a.data) {
+        const d = a.data.slice(0, 10);
+        allDatesSet.add(d);
+      }
+    });
+    reminders.forEach(r => {
+      if (r.dataLembrete) {
+        const d = r.dataLembrete.slice(0, 10);
+        allDatesSet.add(d);
+      }
+    });
+    const allDates = Array.from(allDatesSet).sort();
+    allDates.forEach(date => {
+      const atividades = activities.filter(a => a.data && a.data.slice(0, 10) === date).length;
+      const lembretes = reminders.filter(r => r.dataLembrete && r.dataLembrete.slice(0, 10) === date).length;
+      dias.push({ date, atividades, lembretes });
+    });
+    // próximos 5 dias marcados
+    return dias.filter(d => d.atividades > 0 || d.lembretes > 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+  }, [activities, reminders]);
+
+  return (
+    <View style={{ margin: 16, backgroundColor: "#fff", borderRadius: 12, padding: 12, elevation: 2 }}>
+      {/* Resumo dos próximos dias marcados */}
+      {diasMarcados.length > 0 && (
+        <View style={{ flexDirection: "row", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
+          {diasMarcados.map(d => (
+            <TouchableOpacity
+              key={d.date}
+              onPress={() => setSelectedDate(d.date)}
+              style={{
+                backgroundColor: selectedDate === d.date ? "#13c45d" : "#e5e7eb",
+                borderRadius: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              <Text style={{ color: selectedDate === d.date ? "#fff" : "#003366", fontWeight: "bold", fontSize: 13 }}>
+                {d.date.split("-").reverse().join("/")}
+              </Text>
+              {d.atividades > 0 && (
+                <View style={{ backgroundColor: "#13c45d", borderRadius: 6, paddingHorizontal: 5, marginLeft: 2 }}>
+                  <Text style={{ color: "#fff", fontSize: 12 }}>A: {d.atividades}</Text>
+                </View>
+              )}
+              {d.lembretes > 0 && (
+                <View style={{ backgroundColor: "#003366", borderRadius: 6, paddingHorizontal: 5, marginLeft: 2 }}>
+                  <Text style={{ color: "#fff", fontSize: 12 }}>L: {d.lembretes}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+      <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 8, color: "#003366" }}>Agenda da Semana</Text>
+      <Calendar
+        markedDates={{
+          ...markedDates,
+          ...(selectedDate && {
+            [selectedDate]: {
+              ...(markedDates[selectedDate] || {}),
+              selected: true,
+              selectedColor: "#13c45d",
+            },
+          }),
+        }}
+        markingType={"multi-dot"}
+        theme={{
+          backgroundColor: "#fff",
+          calendarBackground: "#fff",
+          textSectionTitleColor: "#003366",
+          selectedDayBackgroundColor: "#13c45d",
+          selectedDayTextColor: "#fff",
+          todayTextColor: "#ff9307",
+          dayTextColor: "#003366",
+          dotColor: "#13c45d",
+          arrowColor: "#003366",
+        }}
+        firstDay={1}
+        onDayPress={day => setSelectedDate(day.dateString)}
+      />
+      <Text style={{ fontSize: 13, color: "#666", marginTop: 8 }}>
+        Dias com ponto verde possuem atividades, azul possuem lembretes. Toque para ver detalhes.
+      </Text>
+
+      {selectedDate && (
+        <View style={{ marginTop: 16 }}>
+          <Text style={{ fontSize: 15, fontWeight: "bold", color: "#003366", marginBottom: 6 }}>
+            {`Itens de ${selectedDate.split("-").reverse().join("/")}`}
+          </Text>
+          {atividadesDoDia.length === 0 && lembretesDoDia.length === 0 ? (
+            <Text style={{ color: "#666", fontSize: 14 }}>Nenhuma atividade ou lembrete para este dia.</Text>
+          ) : (
+            <>
+              {atividadesDoDia.length > 0 && (
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontWeight: "bold", color: "#13c45d", marginBottom: 2 }}>Atividades:</Text>
+                  {atividadesDoDia.map(a => (
+                    <Text key={a.id} style={{ color: "#003366", fontSize: 14, marginBottom: 2 }}>
+                      {a.titulo} {a.concluida ? "(Concluída)" : ""}
+                    </Text>
+                  ))}
+                </View>
+              )}
+              {lembretesDoDia.length > 0 && (
+                <View>
+                  <Text style={{ fontWeight: "bold", color: "#003366", marginBottom: 2 }}>Lembretes:</Text>
+                  {lembretesDoDia.map(l => (
+                    <Text key={l.id} style={{ color: "#003366", fontSize: 14, marginBottom: 2 }}>
+                      {l.titulo}
+                    </Text>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, Animated, useWindowDimensions, FlatList, TextInput } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -60,7 +258,7 @@ export default function HomeFilhoScreen() {
     return () => DeviceMonitoringService.stopMonitoring();
   }, []);
 
-  // Carregar dados do usuário
+  // Carregar dados do usuário, atividades e lembretes ao entrar na página
   useEffect(() => {
     const loadUserData = async () => {
       try {
@@ -96,6 +294,8 @@ export default function HomeFilhoScreen() {
       }
     };
     loadUserData();
+    loadActivities();
+    loadReminders();
   }, []);
 
   // Carregar atividades quando entrar na tela de atividades
@@ -794,6 +994,7 @@ export default function HomeFilhoScreen() {
       return (
         <View>
           <ProfileCardFilho />
+          <AgendaVisual activities={activities} reminders={reminders} />
           <HomeContent setActiveScreen={handleScreenChange} />
           {/* Chat - conversa com o responsável */}
           <ChatPanel

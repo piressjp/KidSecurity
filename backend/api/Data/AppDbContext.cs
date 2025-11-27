@@ -33,6 +33,32 @@ namespace api.Data
                 .HasForeignKey(lc => lc.ResponsavelId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Configurar relacionamentos de Atividade para evitar múltiplos cascade paths
+            modelBuilder.Entity<Atividade>()
+                .HasOne(a => a.Filho)
+                .WithMany()
+                .HasForeignKey(a => a.FilhoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Atividade>()
+                .HasOne(a => a.Responsavel)
+                .WithMany()
+                .HasForeignKey(a => a.ResponsavelId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Relacionamentos de Mensagem para evitar múltiplos cascade paths
+            modelBuilder.Entity<Mensagem>()
+                .HasOne(m => m.Remetente)
+                .WithMany()
+                .HasForeignKey(m => m.RemetenteId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Mensagem>()
+                .HasOne(m => m.Destinatario)
+                .WithMany()
+                .HasForeignKey(m => m.DestinatarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Índices simples para performance de chat
             modelBuilder.Entity<Mensagem>()
                 .HasIndex(m => new { m.RemetenteId, m.DestinatarioId });

@@ -6,7 +6,6 @@
   <component name="ChangeListManager">
     <list default="true" id="184a9712-fe6b-4a53-85d2-4aab5fd1e1f6" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app/app/screens/HomeResponsavelScreen.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/app/app/screens/HomeResponsavelScreen.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app/eas.json" beforeDir="false" afterPath="$PROJECT_DIR$/app/eas.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -34,6 +33,7 @@
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.cidr.known.project.marker&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.readMode.enableVisualFormatting&quot;: &quot;true&quot;,
     &quot;cf.first.check.clang-format&quot;: &quot;false&quot;,
     &quot;cidr.known.project.marker&quot;: &quot;true&quot;,

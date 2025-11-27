@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, Alert, ActivityIndicator } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINTS } from '../config/api';
@@ -51,8 +52,8 @@ export default function LinkAccountScreen() {
             {
               text: "Copiar Código",
               onPress: () => {
-                // TODO: Copiar para área de transferência
-                console.log("Código:", data.code);
+                Clipboard.setStringAsync(data.code);
+                Alert.alert("Copiado!", "O código foi copiado para a área de transferência.");
               }
             },
             { text: "OK" }

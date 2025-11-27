@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,8 +24,10 @@ export default function LoginScreen() {
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function handleLogin() {
+    setLoading(true);
     try {
       const res = await fetch(API_ENDPOINTS.LOGIN, {
         method: "POST",
@@ -34,7 +37,6 @@ export default function LoginScreen() {
 
       if (res.ok) {
         const data = await res.json();
-        // Espera-se { token, userId, email, nome, accountType }
         await AsyncStorage.setItem("@kidsecurity:auth", JSON.stringify(data));
         console.log("login ok", data);
         if (accountType === "responsavel") {
@@ -48,6 +50,8 @@ export default function LoginScreen() {
     } catch (err) {
       console.error(err);
       Alert.alert("Erro", "Não foi possível conectar ao servidor. Ajuste a baseUrl se necessário.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -172,35 +176,29 @@ export default function LoginScreen() {
           }}
         />
 
-        {/* Link de recuperação */}
-        <TouchableOpacity>
-          <Text
-            style={{
-              fontSize: 13,
-              color: "#007B7F",
-              alignSelf: "flex-end",
-              marginBottom: 20,
-            }}
-          >
-            Esqueceu sua senha?
-          </Text>
-        </TouchableOpacity>
+        {/* Link de recuperação removido temporariamente */}
 
         {/* Botão de acesso */}
         <TouchableOpacity
           style={{
-            backgroundColor: "#007B7F",
+            backgroundColor: loading ? "#7bbfc2" : "#007B7F",
             width: "100%",
             paddingVertical: 14,
             borderRadius: 20,
             alignItems: "center",
             marginBottom: 20,
+            opacity: loading ? 0.7 : 1,
           }}
           onPress={handleLogin}
+          disabled={loading}
         >
-          <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>
-            Acessar
-          </Text>
+          {loading ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>
+              Acessar
+            </Text>
+          )}
         </TouchableOpacity>
 
         {/* Login com Google/Apple */}

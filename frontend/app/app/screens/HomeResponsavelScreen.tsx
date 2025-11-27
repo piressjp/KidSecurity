@@ -689,16 +689,8 @@ export default function HomeResponsavelScreen() {
       answer: "Acesse a tela de cadastro, preencha os dados da criança e crie uma conta para ela. Depois, instale o aplicativo no dispositivo da criança e faça login com essas credenciais."
     },
     {
-      question: "Posso bloquear aplicativos no celular da criança?",
-      answer: "Sim! Na seção 'Acesso aos Aplicativos', você pode visualizar e controlar quais apps a criança pode usar e definir horários de uso."
-    },
-    {
       question: "Como funcionam os lembretes?",
       answer: "Você pode criar lembretes para a criança com horário e descrição. Ela receberá uma notificação no horário definido."
-    },
-    {
-      question: "O que fazer se perder o acesso à conta?",
-      answer: "Na tela de login, use a opção 'Esqueci minha senha' e siga as instruções para recuperar o acesso usando o e-mail cadastrado."
     }
   ];
 
@@ -2208,30 +2200,7 @@ case "atividades":
                 <Ionicons name="chevron-forward" size={20} color="#fff" />
               </TouchableOpacity>
 
-              <TouchableOpacity 
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  padding: 20,
-                  borderBottomWidth: 1,
-                  borderBottomColor: 'rgba(255,255,255,0.1)'
-                }}
-                onPress={() => {
-                  toggleDrawer();
-                  // Navegar para Autorizações
-                }}
-              >
-                <Ionicons name="checkmark-circle-outline" size={24} color="#fff" />
-                <Text style={{ 
-                  color: '#fff', 
-                  fontSize: 16, 
-                  marginLeft: 15,
-                  flex: 1
-                }}>
-                  Autorizações
-                </Text>
-                <Ionicons name="chevron-forward" size={20} color="#fff" />
-              </TouchableOpacity>
+              {/* Opção 'Autorizações' removida do menu */}
 
               <TouchableOpacity 
                 style={{

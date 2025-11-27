@@ -12,8 +12,11 @@ export default function AccessAccountScreen() {
   type Child = { id: number; nome: string; email: string };
   const [children, setChildren] = useState<Child[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   useEffect(() => {
+    // Desabilita gesto de voltar
+    navigation.setOptions({ gestureEnabled: false });
     (async () => {
       try {
         const authRaw = await AsyncStorage.getItem('@kidsecurity:auth');
@@ -43,7 +46,6 @@ export default function AccessAccountScreen() {
 
         if (res.ok) {
           const data = await res.json();
-          // data esperado: Array<{ id, nome, email }>
           setChildren(data);
           await AsyncStorage.setItem(storageKey, JSON.stringify(data));
         } else {
@@ -59,16 +61,45 @@ export default function AccessAccountScreen() {
   }, [navigation]);
   return (
     <View style={styles.container}>
-      {/* Botão Voltar */}
-      {/* <TouchableOpacity
+      {/* Botão Logout no canto superior direito */}
+      <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="Voltar"
-        style={styles.backButton}
+        accessibilityLabel="Sair"
+        style={[styles.backButton, { right: 16, left: undefined, top: 45 }]}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        onPress={() => navigation.navigate('LoginResponsavel')}
+        onPress={() => setShowLogoutModal(true)}
       >
-        <Ionicons name="arrow-back" size={20} color="#0A3D4E" />
-      </TouchableOpacity> */}
+        <Ionicons name="log-out" size={20} color="#0A3D4E" />
+      </TouchableOpacity>
+
+      {/* Modal de confirmação de logout */}
+      {showLogoutModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={{ fontSize: 16, fontWeight: '600', marginBottom: 16, color: '#222', textAlign: 'center' }}>
+              Deseja realmente sair da sua conta?
+            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: '#fff', borderColor: '#0A3D4E', borderWidth: 1 }]}
+                onPress={() => setShowLogoutModal(false)}
+              >
+                <Text style={{ color: '#0A3D4E', fontWeight: '500' }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: '#0A3D4E' }]}
+                onPress={async () => {
+                  setShowLogoutModal(false);
+                  await AsyncStorage.removeItem('@kidsecurity:auth');
+                  navigation.replace('SelectAccount');
+                }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '500' }}>Sair</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
       {/* Logo */}
       <View style={styles.logoContainer}>
         <Image source={require('../../assets/logo-kidsecurity.png')} style={styles.logo} />
@@ -131,6 +162,35 @@ function AddAccountButton({ onPress }: { onPress?: () => void }) {
 }
 
 const styles = StyleSheet.create({
+    modalOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(0,0,0,0.25)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 999,
+    },
+    modalBox: {
+      backgroundColor: '#fff',
+      borderRadius: 16,
+      padding: 24,
+      width: '80%',
+      elevation: 5,
+      shadowColor: '#000',
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 },
+    },
+    modalButton: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 12,
+      alignItems: 'center',
+      marginHorizontal: 8,
+    },
   container: {
     flex: 1,
     backgroundColor: '#ceececff',
