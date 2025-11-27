@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://192.168.0.160:5165/api",
+        "EXPO_PUBLIC_API_URL": "https://kidsecurity-api.onrender.com",
         "GOOGLE_MAPS_API_KEY": "AIzaSyCxPEJHzQf9vqW_PPhcylyHUyDjL64a2VE"
       }
     },
@@ -19,7 +19,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://192.168.0.160:5165/api",
+        "EXPO_PUBLIC_API_URL": "https://kidsecurity-api.onrender.com",
         "GOOGLE_MAPS_API_KEY": "AIzaSyCxPEJHzQf9vqW_PPhcylyHUyDjL64a2VE"
       }
     },
@@ -28,7 +28,7 @@
         "buildType":  "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://192.168.0.160:5165/api",
+        "EXPO_PUBLIC_API_URL": "https://kidsecurity-api.onrender.com",
         "GOOGLE_MAPS_API_KEY": "AIzaSyCxPEJHzQf9vqW_PPhcylyHUyDjL64a2VE"
       }
     }
