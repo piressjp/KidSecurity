@@ -32,4 +32,4 @@ O **KidSecurity** foi desenvolvido como Trabalho de Conclusão de Curso do Centr
 - **Entity Framework Core**
 
 ### Infraestrutura
-- Hospedado no **Microsoft Azure**
+- Banco de dados no **Microsoft Azure** e backend no **Render** rodando em container docker.
