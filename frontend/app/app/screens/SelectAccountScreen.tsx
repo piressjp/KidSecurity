@@ -6,10 +6,12 @@ import {
   Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../types";
 
 export default function SelectAccountScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   return (
     <SafeAreaView
@@ -122,8 +124,8 @@ export default function SelectAccountScreen() {
             elevation: 3,
           }}
           onPress={() => {
-            console.log("Navegando para Login");
-            router.push('/screens/LoginScreen')
+            console.log("Navegando para Login - responsavel");
+            navigation.navigate('Login', { accountType: 'responsavel' });
           }}
         >
           <Text
@@ -152,8 +154,8 @@ export default function SelectAccountScreen() {
             elevation: 3,
           }}
           onPress={() => {
-            console.log("Navegando para Login");
-            router.push('/screens/LoginScreen')
+            console.log("Navegando para Login - filho");
+            navigation.navigate('Login', { accountType: 'filho' });
           }}
         >
           <Text

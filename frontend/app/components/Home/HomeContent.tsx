@@ -1,61 +1,76 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import ProfileCard from "./ui/ProfileCard";
 
-type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
+type ScreenType = "home" | "atividades" | "lembretes"; // removido "relatorio" (feature postergada)
 
-export const HomeContent = ({ setActiveScreen }: { setActiveScreen: (screen: ScreenType) => void }) => {
+type HomeContentProps = {
+  setActiveScreen: (screen: ScreenType) => void;
+  bottomPadding?: number; // padding inferior opcional
+};
+
+export const HomeContent = ({ setActiveScreen, bottomPadding = 0 }: HomeContentProps) => {
+
   return (
-    <View style={{ flex: 1 }}>
-      {/* Perfil */}
-      <ProfileCard />
+  <View style={{ flex: 1, paddingBottom: bottomPadding }}>
 
       {/* Gerenciamento de Tarefas */}
       <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Gerenciamento de Tarefas</Text>
-      <View style={{ flexDirection: "row", justifyContent: "space-around", marginTop: 10 }}>
-        <MenuButton title="Atividades" icon="clipboard" onPress={() => setActiveScreen("atividades")} />
-        <MenuButton title="Relatório" icon="bar-chart" onPress={() => setActiveScreen("relatorio")} />
-        <MenuButton title="Lembretes" icon="list" onPress={() => setActiveScreen("lembretes")} />
-      </View>
-
-      {/* Meus Aplicativos */}
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Meus Aplicativos</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: 10 }}>
-        {["logo-whatsapp", "logo-instagram", "logo-google", "logo-youtube", "logo-tiktok"].map((icon, i) => (
-          <View key={i} style={{
-            width: 60,
-            height: 60,
-            borderRadius: 15,
+      <View style={{ flexDirection: "row", justifyContent: "space-around", marginTop: 15 }}>
+        <TouchableOpacity 
+          style={{ alignItems: "center" }}
+          onPress={() => setActiveScreen("atividades")}
+        >
+          <View style={{
+            width: 65,
+            height: 65,
+            borderRadius: 32.5,
             justifyContent: "center",
             alignItems: "center",
-            margin: 8,
-            backgroundColor: ["green", "purple", "blue", "red", "black", "orange"][i]
+            backgroundColor: "#13c45dff",
+            marginBottom: 8,
+            elevation: 3,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.25,
+            shadowRadius: 3.84,
           }}>
-            <Ionicons name={icon as any} size={30} color="#fff" />
+            <Ionicons name="clipboard-outline" size={32} color="#fff" />
           </View>
-        ))}
+          <Text style={{ fontSize: 12 }}>Atividades</Text>
+        </TouchableOpacity>
+
+        {/* Relatório removido temporariamente */}
+
+        <View style={{ alignItems: "center" }}>
+          <TouchableOpacity 
+            style={{ alignItems: "center" }}
+            onPress={() => setActiveScreen("lembretes")}
+          >
+            <View style={{
+              width: 65,
+              height: 65,
+              borderRadius: 32.5,
+              justifyContent: "center",
+              alignItems: "center",
+              backgroundColor: "#ff9307ff",
+              marginBottom: 8,
+              elevation: 3,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.25,
+              shadowRadius: 3.84,
+            }}>
+              <Ionicons name="calendar-outline" size={32} color="#fff" />
+            </View>
+            <Text style={{ fontSize: 12 }}>Lembretes</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Bate-papo */}
-      <Text style={{ marginTop: 20, marginLeft: 15, fontWeight: "bold", fontSize: 18 }}>Bate-Papo</Text>
-      <View style={{
-        backgroundColor: "#fff",
-        padding: 15,
-        margin: 15,
-        borderRadius: 10,
-        borderColor: "#ccc",
-        borderWidth: 1,
-      }}>
-        <Text>Oi pai, está tudo bem!</Text>
-      </View>
+      {/* Seção 'Meus Aplicativos' removida */}
+
+      {/* Chat removido daqui; o chat real é renderizado nas telas principais (filho/responsável) */}
     </View>
   );
 };
-
-const MenuButton = ({ title, icon, onPress }: { title: string; icon: string; onPress: () => void }) => (
-  <View style={{ alignItems: "center" }}>
-    <Ionicons name={icon as any} size={24} color="#004080" />
-    <Text onPress={onPress} style={{ color: "#004080", marginTop: 5, fontSize: 12 }}>{title}</Text>
-  </View>
-);

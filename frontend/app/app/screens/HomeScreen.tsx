@@ -1,19 +1,39 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { HomeContent } from "../../components/Home/HomeContent"; // ajuste o caminho conforme necessário
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types';
 
-type ScreenType = "home" | "atividades" | "relatorio" | "lembretes";
+type ScreenType = "home" | "atividades" | "lembretes"; // removido "relatorio"
 
 export default function HomeScreen() {
   const [activeScreen, setActiveScreen] = useState<ScreenType>("home");
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Sair",
+      "Deseja realmente sair?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel"
+        },
+        {
+          text: "OK",
+          onPress: () => navigation.reset({ index: 0, routes: [{ name: 'SelectAccount' }] })
+        }
+      ]
+    );
+  };
 
   const renderScreen = () => {
     switch (activeScreen) {
       case "atividades":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Atividades</Text>;
-      case "relatorio":
-        return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Relatório</Text>;
+      // case "relatorio" removido (feature postergada)
       case "lembretes":
         return <Text style={{ fontSize: 20, fontWeight: "bold" }}>Tela de Lembretes</Text>;
       default:
@@ -29,7 +49,9 @@ export default function HomeScreen() {
           <Ionicons name="home" size={28} color="#fff" />
         </TouchableOpacity>
         <Text style={{ color: "#fff", fontSize: 18 }}>KidSecurity</Text>
-        <Ionicons name="log-out" size={28} color="#fff" />
+        <TouchableOpacity onPress={handleLogout}>
+          <Ionicons name="log-out" size={28} color="#fff" />
+        </TouchableOpacity>
       </View>
 
       {/* Conteúdo da Tela */}

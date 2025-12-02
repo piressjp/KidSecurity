@@ -6,25 +6,30 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRoute } from "@react-navigation/native";
-import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+// Removed expo-router; using React Navigation
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../types";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { API_ENDPOINTS } from "../config/api";
 
 export default function LoginScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
-  const params = (route.params ?? {}) as { accountType?: "responsavel" | "filho" };
-  const accountType = params.accountType ?? "responsavel";
+  const accountType = (route.params as any)?.accountType ?? 'responsavel';
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function handleLogin() {
+    setLoading(true);
     try {
-      // Ajuste a baseURL conforme seu backend (localhost, 10.0.2.2, ou IP da máquina)
-      const baseUrl = "http://localhost:5165";
-      const res = await fetch(`${baseUrl}/api/auth/login`, {
+      const res = await fetch(API_ENDPOINTS.LOGIN, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ Email: email, Senha: senha }),
@@ -32,14 +37,21 @@ export default function LoginScreen() {
 
       if (res.ok) {
         const data = await res.json();
+        await AsyncStorage.setItem("@kidsecurity:auth", JSON.stringify(data));
         console.log("login ok", data);
-        router.push("/screens/HomeScreen");
+        if (accountType === "responsavel") {
+          navigation.navigate('AccessAccount');
+        } else {
+          navigation.navigate('HomeFilho');
+        }
       } else {
         Alert.alert("Erro", "Credenciais inválidas");
       }
     } catch (err) {
       console.error(err);
       Alert.alert("Erro", "Não foi possível conectar ao servidor. Ajuste a baseUrl se necessário.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -53,6 +65,30 @@ export default function LoginScreen() {
         paddingHorizontal: 30,
       }}
     >
+      {/* Botão Voltar para SelectAccount */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+  onPress={() => navigation.navigate('SelectAccount')}
+        style={{
+          position: 'absolute',
+          top: 40,
+          left: 20,
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          //backgroundColor: '#FFFFFF',
+          borderWidth: 2,
+          borderColor: '#0A3D4E',
+          alignItems: 'center',
+          justifyContent: 'center',
+          elevation: 0,
+          zIndex: 100,
+        }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <Ionicons name="arrow-back" size={20} color="#0A3D4E" />
+      </TouchableOpacity>
       {/* Fundo decorativo */}
       <View
         style={{
@@ -123,6 +159,11 @@ export default function LoginScreen() {
           secureTextEntry
           value={senha}
           onChangeText={setSenha}
+          autoCorrect={false}
+          autoCapitalize="none"
+          autoComplete="off"
+          textContentType="oneTimeCode"
+          onFocus={() => setSenha("")}
           style={{
             width: "100%",
             backgroundColor: "#fff",
@@ -135,41 +176,35 @@ export default function LoginScreen() {
           }}
         />
 
-        {/* Link de recuperação */}
-        <TouchableOpacity>
-          <Text
-            style={{
-              fontSize: 13,
-              color: "#007B7F",
-              alignSelf: "flex-end",
-              marginBottom: 20,
-            }}
-          >
-            Esqueceu sua senha?
-          </Text>
-        </TouchableOpacity>
+        {/* Link de recuperação removido temporariamente */}
 
         {/* Botão de acesso */}
         <TouchableOpacity
           style={{
-            backgroundColor: "#007B7F",
+            backgroundColor: loading ? "#7bbfc2" : "#007B7F",
             width: "100%",
             paddingVertical: 14,
             borderRadius: 20,
             alignItems: "center",
             marginBottom: 20,
+            opacity: loading ? 0.7 : 1,
           }}
           onPress={handleLogin}
+          disabled={loading}
         >
-          <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>
-            Acessar
-          </Text>
+          {loading ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>
+              Acessar
+            </Text>
+          )}
         </TouchableOpacity>
 
         {/* Login com Google/Apple */}
-        <TouchableOpacity
+        {/* <TouchableOpacity
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "#4b4a50ff",
             width: "100%",
             paddingVertical: 12,
             borderRadius: 20,
@@ -178,16 +213,16 @@ export default function LoginScreen() {
             shadowColor: "#000",
             shadowOpacity: 0.1,
             shadowRadius: 3,
-            shadowOffset: { width: 1, height: 2 },
+            shadowOffset: { width: 1, height: 2 }, 
             elevation: 2,
           }}
         >
-          <Text style={{ fontSize: 15, color: "#000" }}>Entrar com Google</Text>
+          <Text style={{ fontSize: 15, color: "#ffffffff" }}>Entrar com Google</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "#423d3dff",
             width: "100%",
             paddingVertical: 12,
             borderRadius: 20,
@@ -200,11 +235,19 @@ export default function LoginScreen() {
             elevation: 2,
           }}
         >
-          <Text style={{ fontSize: 15, color: "#000" }}>Entrar com Apple</Text>
-        </TouchableOpacity>
+          <Text style={{ fontSize: 15, color: "#ffffffff" }}>Entrar com Apple</Text>
+        </TouchableOpacity> */}
 
         {/* Link de cadastro */}
-        <TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
+            if (accountType === 'filho') {
+              navigation.navigate("RegisterChildScreen");
+            } else {
+              navigation.navigate("RegisterScreen", { accountType });
+            }
+          }}
+        >
           <Text style={{ fontSize: 14, color: "#000" }}>
             Ainda não possui uma conta?{" "}
             <Text style={{ color: "#007B7F", fontWeight: "500" }}>
