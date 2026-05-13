@@ -30,7 +30,11 @@ builder.Services.AddScoped<JwtService>();
 builder.Services.AddHttpClient<PushNotificationService>();
 
 // JWT Authentication
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "ChaveSuperSecretaParaDesenvolvimento123!@#";
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new Exception("JWT key nao encontrada. Configure Jwt:Key no appsettings.json ou na variavel Jwt__Key.");
+}
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "KidSecurityAPI";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "KidSecurityApp";
 

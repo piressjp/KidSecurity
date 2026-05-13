@@ -26,6 +26,11 @@ Thumbs.db
 # Environment files
 .env
 .env.*
+!.env.example
+!**/.env.example
+.env.local
+.env.development
+.env.production
 
 # TypeScript cache
 *.tsbuildinfo
@@ -39,3 +44,7 @@ Thumbs.db
 
 # Ignore local app example folders
 app-example/
+
+# Runtime uploads and local tunnel binaries
+backend/api/wwwroot/uploads/
+cloudflared.exe

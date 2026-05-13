@@ -23,7 +23,7 @@
 ```json
 {
   "Jwt": {
-    "Key": "ChaveSuperSecretaParaDesenvolvimento123!@#MinhaChaveMuitoSecreta",
+    "Key": "<defina-uma-chave-forte-via-configuracao>",
     "Issuer": "KidSecurityAPI",
     "Audience": "KidSecurityApp"
   }
