@@ -1,5 +1,6 @@
 # Root .gitignore for the KidSecurity repo
 
+
 # Node modules anywhere in the repo
 node_modules/
 
